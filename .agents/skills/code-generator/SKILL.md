@@ -185,3 +185,4 @@ Ngoài ra **lưu code** vào file `output_code.py` trong thư mục hiện tại
   `TypeName: "self"` cho Coder (cần write tools để lưu file).
 - Theo dõi `iteration_count` và `max_iterations` thủ công trong state.
 - Nếu người dùng không chỉ định `max_iterations`, dùng mặc định = **3**.
+
