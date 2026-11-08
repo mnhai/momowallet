@@ -21,9 +21,9 @@ except ImportError:
 class Config:
     """Cấu hình hệ thống."""
 
-    # LLM
-    openai_api_key: str = field(default_factory=lambda: os.getenv("OPENAI_API_KEY", ""))
-    llm_model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "gpt-4o-mini"))
+    # LLM — Google Gemini
+    google_api_key: str = field(default_factory=lambda: os.getenv("GOOGLE_API_KEY", ""))
+    gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-2.0-flash"))
 
     # Pipeline
     max_iterations: int = field(default_factory=lambda: int(os.getenv("MAX_ITERATIONS", "3")))
@@ -34,9 +34,9 @@ class Config:
 
     def validate(self) -> None:
         """Kiểm tra config hợp lệ trước khi chạy."""
-        if not self.openai_api_key:
+        if not self.google_api_key:
             raise ValueError(
-                "OPENAI_API_KEY chưa được thiết lập. "
+                "GOOGLE_API_KEY chưa được thiết lập. "
                 "Thêm vào .env hoặc biến môi trường."
             )
         if self.max_iterations < 1:
@@ -45,3 +45,4 @@ class Config:
 
 # Singleton instance
 config = Config()
+

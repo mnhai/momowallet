@@ -20,20 +20,20 @@ from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.output_parsers import JsonOutputParser
-from langchain_openai import ChatOpenAI
+from langchain_google_genai import ChatGoogleGenerativeAI
 
 from state import AgentState, ReviewResult
 
 # ---------------------------------------------------------------------------
-# Khởi tạo LLM — đọc key từ biến môi trường
+# Khởi tạo LLM — dùng Google Gemini (Antigravity)
 # ---------------------------------------------------------------------------
 
-def _get_llm(temperature: float = 0.2) -> ChatOpenAI:
-    """Trả về LLM instance. Thay thế bằng ChatGoogleGenerativeAI nếu dùng Gemini."""
-    return ChatOpenAI(
-        model=os.getenv("LLM_MODEL", "gpt-4o-mini"),
+def _get_llm(temperature: float = 0.2) -> ChatGoogleGenerativeAI:
+    """Trả về Gemini LLM instance qua Google Generative AI."""
+    return ChatGoogleGenerativeAI(
+        model=os.getenv("GEMINI_MODEL", "gemini-2.0-flash"),
         temperature=temperature,
-        api_key=os.getenv("OPENAI_API_KEY", ""),
+        google_api_key=os.getenv("GOOGLE_API_KEY", ""),
     )
 
 
@@ -354,3 +354,4 @@ def _format_history(history: list[ReviewResult]) -> str:
             f"  Fixes: {'; '.join(r.specific_fixes) or 'không có'}"
         )
     return "\n".join(lines)
+

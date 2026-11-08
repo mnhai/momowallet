@@ -85,3 +85,4 @@ pip install langchain-google-genai
 | 4a | `COMPLETED` | Code đạt (score ≥ 8), pipeline kết thúc |
 | 4b | `CODING` | Code chưa đạt, iteration_count < max → quay lại Coder |
 | 4c | `FAILED` | Code chưa đạt, đã hết max_iterations → dừng |
+
