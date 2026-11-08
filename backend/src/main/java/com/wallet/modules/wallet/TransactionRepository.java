@@ -12,4 +12,6 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
     Optional<Transaction> findByCode(String code);
 
     Optional<Transaction> findByIdempotencyKey(String idempotencyKey);
+
+    long countByBankLinkIdAndStatus(UUID bankLinkId, TransactionStatus status);
 }

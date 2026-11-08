@@ -43,6 +43,9 @@ public class Transaction {
     @Column(name = "counterparty_user_id")
     private UUID counterpartyUserId;
 
+    @Column(name = "bank_link_id")
+    private UUID bankLinkId;
+
     @Column(name = "idempotency_key", length = 120)
     private String idempotencyKey;
 
