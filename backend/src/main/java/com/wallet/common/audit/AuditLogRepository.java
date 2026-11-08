@@ -10,3 +10,4 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
     Page<AuditLog> findByActorUserId(UUID actorUserId, Pageable pageable);
     Page<AuditLog> findByEventType(String eventType, Pageable pageable);
 }
+

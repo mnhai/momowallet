@@ -43,3 +43,4 @@ public class AuditServiceTest {
         assertNotNull(log.getCreatedAt());
     }
 }
+

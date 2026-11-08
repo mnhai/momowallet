@@ -71,3 +71,4 @@ INSERT INTO app_configs (config_key, config_value, data_type, description, effec
 ('auth.pin.length', '6', 'NUMBER', 'Độ dài mã PIN giao dịch', CURRENT_TIMESTAMP, NULL),
 ('auth.max_failed_logins', '5', 'NUMBER', 'Số lần đăng nhập sai tối đa trước khi khóa tạm thời', CURRENT_TIMESTAMP, NULL),
 ('auth.lock_duration_minutes', '15', 'NUMBER', 'Thời gian khóa tài khoản tạm thời (phút)', CURRENT_TIMESTAMP, NULL);
+

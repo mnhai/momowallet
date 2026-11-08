@@ -55,3 +55,4 @@ public class OutboxPublisher {
         return repository.save(event);
     }
 }
+

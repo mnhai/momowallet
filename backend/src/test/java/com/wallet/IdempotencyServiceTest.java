@@ -61,3 +61,4 @@ public class IdempotencyServiceTest {
         assertEquals(ErrorCode.IDEMPOTENCY_CONFLICT, conflictEx.getErrorCode());
     }
 }
+

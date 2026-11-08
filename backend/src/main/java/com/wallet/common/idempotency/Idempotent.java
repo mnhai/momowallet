@@ -11,3 +11,4 @@ public @interface Idempotent {
     boolean required() default true;
     int ttlSeconds() default 86400; // 24 hours
 }
+

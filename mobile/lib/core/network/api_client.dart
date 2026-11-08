@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../config/app_config.dart';
+import '../constants/api_endpoints.dart';
 import '../errors/app_exception.dart';
 import '../storage/secure_storage_service.dart';
 
@@ -44,7 +45,48 @@ final dioProvider = Provider<Dio>((ref) {
 
         return handler.next(options);
       },
-      onError: (DioException error, handler) {
+      onError: (DioException error, handler) async {
+        // Refresh token interceptor on 401 Unauthorized
+        if (error.response?.statusCode == 401 &&
+            !error.requestOptions.path.contains('/auth/login') &&
+            !error.requestOptions.path.contains('/auth/register') &&
+            !error.requestOptions.path.contains('/auth/token/refresh')) {
+          final refreshToken = await secureStorage.getRefreshToken();
+          if (refreshToken != null && refreshToken.isNotEmpty) {
+            try {
+              final refreshDio = Dio(
+                BaseOptions(
+                  baseUrl: AppConfig.apiBaseUrl,
+                  headers: {'Content-Type': 'application/json'},
+                ),
+              );
+              final res = await refreshDio.post(
+                ApiEndpoints.refreshToken,
+                data: {'refreshToken': refreshToken},
+              );
+              if (res.statusCode == 200 && res.data != null) {
+                final data = res.data['data'] as Map<String, dynamic>?;
+                if (data != null) {
+                  final newAccess = data['accessToken'] as String?;
+                  final newRefresh = data['refreshToken'] as String?;
+                  if (newAccess != null && newRefresh != null) {
+                    await secureStorage.saveTokens(
+                      accessToken: newAccess,
+                      refreshToken: newRefresh,
+                    );
+                    final reqOptions = error.requestOptions;
+                    reqOptions.headers['Authorization'] = 'Bearer $newAccess';
+                    final retryRes = await dio.fetch(reqOptions);
+                    return handler.resolve(retryRes);
+                  }
+                }
+              }
+            } catch (e) {
+              await secureStorage.clearAuthData();
+            }
+          }
+        }
+
         if (error.response?.data is Map<String, dynamic>) {
           final data = error.response!.data as Map<String, dynamic>;
           if (data['error'] is Map<String, dynamic>) {

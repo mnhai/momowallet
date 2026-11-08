@@ -60,3 +60,4 @@ class ApiEndpoints {
   static const String notifications = '/notifications';
   static const String notificationsUnreadCount = '/notifications/unread-count';
 }
+

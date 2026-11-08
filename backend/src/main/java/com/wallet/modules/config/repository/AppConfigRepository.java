@@ -21,3 +21,4 @@ public interface AppConfigRepository extends JpaRepository<AppConfig, String> {
            "(c.effectiveTo IS NULL OR c.effectiveTo >= :now)")
     List<AppConfig> findAllActive(@Param("now") OffsetDateTime now);
 }
+

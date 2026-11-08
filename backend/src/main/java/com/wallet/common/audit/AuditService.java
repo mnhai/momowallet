@@ -43,3 +43,4 @@ public class AuditService {
         record(eventType, status, actorUserId, targetId, details, null);
     }
 }
+

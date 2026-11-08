@@ -16,5 +16,10 @@ spring:
 
 app:
   timezone: Asia/Ho_Chi_Minh
+  jwt:
+    secret: "wallet_super_secret_key_minimum_256_bits_length_for_hmac_sha256_security!"
+    access-token-expiration-seconds: 900
+    refresh-token-expiration-seconds: 2592000
   idempotency:
     default-ttl-seconds: 86400
+

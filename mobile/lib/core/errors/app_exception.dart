@@ -12,3 +12,4 @@ class AppException implements Exception {
   @override
   String toString() => 'AppException(code: $code, message: $message, details: $details)';
 }
+

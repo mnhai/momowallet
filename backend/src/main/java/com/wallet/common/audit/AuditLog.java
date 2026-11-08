@@ -44,3 +44,4 @@ public class AuditLog {
     @Builder.Default
     private OffsetDateTime createdAt = OffsetDateTime.now();
 }
+

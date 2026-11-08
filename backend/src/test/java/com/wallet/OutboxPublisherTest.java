@@ -49,3 +49,4 @@ public class OutboxPublisherTest {
         assertFalse(pending.isEmpty());
     }
 }
+

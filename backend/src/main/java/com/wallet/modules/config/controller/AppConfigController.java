@@ -26,3 +26,4 @@ public class AppConfigController {
         return ResponseEntity.ok(ApiResponse.ok(new AppConfigResponse(configs)));
     }
 }
+

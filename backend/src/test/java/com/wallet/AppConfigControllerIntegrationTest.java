@@ -33,3 +33,4 @@ public class AppConfigControllerIntegrationTest {
                 .andExpect(jsonPath("$.timestamp", notNullValue()));
     }
 }
+

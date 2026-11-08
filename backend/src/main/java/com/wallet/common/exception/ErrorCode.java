@@ -36,6 +36,11 @@ public enum ErrorCode {
     ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản người dùng"),
     USER_ALREADY_EXISTS(HttpStatus.CONFLICT, "Tài khoản người dùng đã tồn tại"),
     PHONE_ALREADY_EXISTS(HttpStatus.CONFLICT, "Số điện thoại này đã được đăng ký tài khoản"),
+    EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "Email này đã được sử dụng"),
+    INVALID_CURRENT_PASSWORD(HttpStatus.BAD_REQUEST, "Mật khẩu hiện tại không chính xác"),
+    PIN_INVALID(HttpStatus.UNPROCESSABLE_ENTITY, "Mã PIN không chính xác"),
+    REGISTRATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu đăng ký"),
+    REGISTRATION_EXPIRED(HttpStatus.GONE, "Yêu cầu đăng ký đã hết hạn"),
 
     // eKYC (SYS-02)
     EKYC_REQUIRED(HttpStatus.FORBIDDEN, "Tài khoản cần hoàn thành định danh eKYC trước khi sử dụng"),
@@ -88,3 +93,4 @@ public enum ErrorCode {
         this.defaultMessage = defaultMessage;
     }
 }
+

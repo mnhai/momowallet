@@ -18,3 +18,4 @@ public interface IdempotencyRecordRepository extends JpaRepository<IdempotencyRe
     @Query("DELETE FROM IdempotencyRecord r WHERE r.expiresAt < :now")
     int deleteExpiredRecords(@Param("now") OffsetDateTime now);
 }
+

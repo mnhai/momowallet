@@ -43,3 +43,4 @@ public class AppConfigServiceTest {
         assertTrue(allConfigs.containsKey("txn.transfer.limit.per_txn"));
     }
 }
+

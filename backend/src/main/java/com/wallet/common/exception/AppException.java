@@ -34,3 +34,4 @@ public class AppException extends RuntimeException {
         this.details = details;
     }
 }
+

@@ -14,3 +14,4 @@ import java.util.Map;
 public class AppConfigResponse {
     private Map<String, Object> configs;
 }
+
