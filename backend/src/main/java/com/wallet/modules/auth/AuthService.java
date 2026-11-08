@@ -7,6 +7,7 @@ import com.wallet.modules.auth.dto.*;
 import com.wallet.modules.user.User;
 import com.wallet.modules.user.UserRepository;
 import com.wallet.modules.user.dto.UserResponse;
+import com.wallet.modules.wallet.WalletService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +29,7 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final PasswordEncoder passwordEncoder;
     private final OutboxPublisher outboxPublisher;
+    private final WalletService walletService;
 
     public AuthService(UserRepository userRepository,
                        RegistrationRequestRepository registrationRequestRepository,
@@ -36,7 +38,8 @@ public class AuthService {
                        StepUpService stepUpService,
                        JwtTokenProvider jwtTokenProvider,
                        PasswordEncoder passwordEncoder,
-                       OutboxPublisher outboxPublisher) {
+                       OutboxPublisher outboxPublisher,
+                       WalletService walletService) {
         this.userRepository = userRepository;
         this.registrationRequestRepository = registrationRequestRepository;
         this.userDeviceRepository = userDeviceRepository;
@@ -45,6 +48,7 @@ public class AuthService {
         this.jwtTokenProvider = jwtTokenProvider;
         this.passwordEncoder = passwordEncoder;
         this.outboxPublisher = outboxPublisher;
+        this.walletService = walletService;
     }
 
     @Transactional
@@ -132,6 +136,9 @@ public class AuthService {
                 .build();
 
         user = userRepository.save(user);
+
+        // Module 4: Tự động khởi tạo ví chính (MAIN_WALLET) cho người dùng mới
+        walletService.createMainWallet(user.getId());
 
         regRequest.setStatus("COMPLETED");
         registrationRequestRepository.save(regRequest);
