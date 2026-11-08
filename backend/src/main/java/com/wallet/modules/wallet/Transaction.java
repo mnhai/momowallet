@@ -46,6 +46,12 @@ public class Transaction {
     @Column(name = "bank_link_id")
     private UUID bankLinkId;
 
+    @Column(name = "note", length = 255)
+    private String note;
+
+    @Column(name = "external_ref", length = 100)
+    private String externalRef;
+
     @Column(name = "idempotency_key", length = 120)
     private String idempotencyKey;
 

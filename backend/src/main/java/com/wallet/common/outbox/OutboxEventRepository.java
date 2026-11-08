@@ -12,5 +12,6 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID> 
 
     @Query("SELECT e FROM OutboxEvent e WHERE e.status = :status ORDER BY e.createdAt ASC")
     List<OutboxEvent> findByStatusOrderByCreatedAtAsc(@Param("status") OutboxEvent.Status status, Pageable pageable);
-}
 
+    List<OutboxEvent> findByAggregateId(String aggregateId);
+}
