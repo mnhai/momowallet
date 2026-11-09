@@ -76,10 +76,26 @@ public enum ErrorCode {
     EARLY_WITHDRAW_NOT_ALLOWED(HttpStatus.UNPROCESSABLE_ENTITY, "Gói tiết kiệm không cho phép rút trước hạn"),
     WITHDRAW_EXCEEDS_BALANCE(HttpStatus.UNPROCESSABLE_ENTITY, "Số tiền rút vượt quá số dư khả dụng"),
 
-    // Group Fund (GRP-01..06)
+    // Group Fund (GRP-01..06, BR-21..23)
     GROUP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy quỹ nhóm"),
     GROUP_PERMISSION_DENIED(HttpStatus.FORBIDDEN, "Chỉ trưởng nhóm mới có quyền thực hiện thao tác này"),
     GROUP_BALANCE_NOT_ZERO(HttpStatus.UNPROCESSABLE_ENTITY, "Số dư quỹ nhóm phải bằng 0 trước khi giải tán"),
+    FUND_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy quỹ nhóm"),
+    NOT_FUND_LEADER(HttpStatus.FORBIDDEN, "Chỉ trưởng nhóm mới có quyền thực hiện thao tác này"),
+    NOT_FUND_MEMBER(HttpStatus.FORBIDDEN, "Bạn không phải là thành viên của quỹ nhóm này"),
+    FUND_MEMBER_LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "Quỹ nhóm đã đạt số lượng thành viên tối đa (50 thành viên)"),
+    FUND_ALREADY_MEMBER(HttpStatus.CONFLICT, "Người dùng đã là thành viên của quỹ nhóm"),
+    FUND_INVITATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy lời mời tham gia quỹ"),
+    FUND_INVITATION_EXPIRED(HttpStatus.UNPROCESSABLE_ENTITY, "Lời mời tham gia quỹ đã hết hạn"),
+    FUND_INVITATION_NOT_PENDING(HttpStatus.UNPROCESSABLE_ENTITY, "Lời mời không ở trạng thái chờ phản hồi"),
+    FUND_BALANCE_NOT_ZERO(HttpStatus.UNPROCESSABLE_ENTITY, "Quỹ vẫn còn số dư, không thể giải tán quỹ. Vui lòng rút hết số dư về ví chính trước."),
+    FUND_HAS_PENDING_TXN(HttpStatus.UNPROCESSABLE_ENTITY, "Quỹ đang có giao dịch chờ xử lý, không thể giải tán"),
+    CANNOT_LEAVE_AS_LEADER(HttpStatus.UNPROCESSABLE_ENTITY, "Trưởng nhóm không thể tự rời quỹ. Hãy giải tán quỹ hoặc bàn giao quyền."),
+    CANNOT_REMOVE_LEADER(HttpStatus.UNPROCESSABLE_ENTITY, "Không thể xóa trưởng nhóm khỏi quỹ"),
+    FUND_CLOSED(HttpStatus.UNPROCESSABLE_ENTITY, "Quỹ nhóm đã giải tán hoặc không còn hoạt động"),
+    FUND_WITHDRAW_RULE_VIOLATION(HttpStatus.UNPROCESSABLE_ENTITY, "Số tiền rút vượt quá hạn mức rút tối đa mỗi lần của quỹ"),
+    FUND_MIN_CONTRIBUTION_VIOLATION(HttpStatus.UNPROCESSABLE_ENTITY, "Số tiền đóng góp nhỏ hơn mức đóng góp tối thiểu quy định của quỹ"),
+    FUND_NAME_ALREADY_EXISTS(HttpStatus.CONFLICT, "Tên quỹ nhóm đã tồn tại, vui lòng chọn tên khác"),
 
     // BNPL (BNPL-01..05)
     BNPL_PROFILE_NOT_FOUND(HttpStatus.NOT_FOUND, "Chưa đăng ký dịch vụ Ví trả sau"),

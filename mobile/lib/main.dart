@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/config/app_config.dart';
 import 'core/theme/app_theme.dart';
+import 'features/groupfund/screens/create_group_fund_screen.dart';
+import 'features/groupfund/screens/group_fund_dashboard_screen.dart';
+import 'features/groupfund/screens/pending_invitations_screen.dart';
 import 'providers/auth_provider.dart';
 import 'screens/auth/login_screen.dart';
-import 'screens/savings/savings_dashboard_screen.dart';
 import 'screens/savings/open_term_deposit_screen.dart';
+import 'screens/savings/savings_dashboard_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,12 +34,23 @@ class EWalletApp extends ConsumerWidget {
       routes: {
         '/savings': (context) => const SavingsDashboardScreen(),
         '/savings/open': (context) => const OpenTermDepositScreen(),
+        '/group-funds': (context) => const GroupFundDashboardScreen(),
+        '/group-funds/create': (context) => const CreateGroupFundScreen(),
+        '/group-funds/invitations': (context) => const PendingInvitationsScreen(),
       },
       home: authState.status == AuthStatus.authenticated
           ? Scaffold(
               appBar: AppBar(
                 title: Text(AppConfig.appName),
                 actions: [
+                  IconButton(
+                    icon: const Icon(Icons.groups_outlined),
+                    tooltip: 'Quỹ nhóm',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const GroupFundDashboardScreen()),
+                    ),
+                  ),
                   IconButton(
                     icon: const Icon(Icons.savings_outlined),
                     tooltip: 'Tiết kiệm',
@@ -70,14 +84,36 @@ class EWalletApp extends ConsumerWidget {
                     ElevatedButton.icon(
                       onPressed: () => Navigator.push(
                         context,
+                        MaterialPageRoute(builder: (_) => const GroupFundDashboardScreen()),
+                      ),
+                      icon: const Icon(Icons.groups),
+                      label: const Text('Quỹ Nhóm (Group Fund)'),
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(240, 48),
+                        backgroundColor: Colors.blue[700],
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
                         MaterialPageRoute(builder: (_) => const SavingsDashboardScreen()),
                       ),
                       icon: const Icon(Icons.savings),
                       label: const Text('Tiết kiệm & Ví Tài Lộc'),
                       style: ElevatedButton.styleFrom(
-                        minimumSize: const Size(220, 48),
+                        minimumSize: const Size(240, 48),
                       ),
                     ),
+                  ],
+                ),
+              ),
+            )
+          : const LoginScreen(),
+    );
+  }
+}
                   ],
                 ),
               ),

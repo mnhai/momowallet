@@ -62,8 +62,18 @@ class ApiEndpoints {
   static const String tailocWithdraw = '/savings/tailoc/withdraw';
   static const String tailocInterestHistory = '/savings/tailoc/interest-history';
 
-  // Group Funds
-  static const String groups = '/groups';
+  // Group Funds (GRP-01..06, BR-21..23)
+  static const String groupFunds = '/group-funds';
+  static const String groupFundInvitations = '/group-funds/invitations';
+  static String groupFundDetail(String id) => '/group-funds/$id';
+  static String groupFundInvite(String id) => '/group-funds/$id/invite';
+  static String groupFundRespondInvitation(String id) => '/group-funds/invitations/$id/respond';
+  static String groupFundContribute(String id) => '/group-funds/$id/contribute';
+  static String groupFundWithdraw(String id) => '/group-funds/$id/withdraw';
+  static String groupFundLeave(String id) => '/group-funds/$id/leave';
+  static String groupFundRemoveMember(String id, String memberUserId) => '/group-funds/$id/members/$memberUserId';
+  static String groupFundDissolve(String id) => '/group-funds/$id/dissolve';
+  static String groupFundActivities(String id) => '/group-funds/$id/activities';
 
   // BNPL
   static const String bnplProfile = '/bnpl/profile';
