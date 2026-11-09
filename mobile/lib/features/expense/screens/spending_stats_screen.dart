@@ -98,7 +98,9 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
-          children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             // Filter Pills
             Row(
               children: [
@@ -128,7 +130,8 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                     elevation: 2,
                     child: Padding(
                       padding: const EdgeInsets.all(20),
-                      children: [
+                      child: Column(
+                        children: [
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -154,6 +157,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                         ),
                       ],
                     ),
+                  ),
                   ),
                   const SizedBox(height: 24),
 
@@ -213,7 +217,8 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
           ],
         ),
       ),
-    );
+    ),
+  );
   }
 
   Widget _buildFilterChip(String label, int index) {

@@ -84,10 +84,10 @@ class _TailocDepositWithdrawSheetState extends ConsumerState<TailocDepositWithdr
 
   @override
   Widget build(BuildContext context) {
-    final walletAsync = ref.watch(walletProvider);
+    final walletState = ref.watch(walletProvider);
     final tailocAsync = ref.watch(tailocOverviewProvider);
 
-    final walletBal = walletAsync.value?.availableBalance ?? 0;
+    final walletBal = walletState.wallet?.availableBalance ?? 0;
     final tailocBal = tailocAsync.value?.balance ?? 0;
 
     final available = widget.isDeposit ? walletBal : tailocBal;

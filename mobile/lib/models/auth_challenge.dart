@@ -1,5 +1,6 @@
 class AuthChallengeModel {
   final String challengeId;
+  String get id => challengeId;
   final String status;
   final String? allowedMethods;
   final String? destinationMasked;

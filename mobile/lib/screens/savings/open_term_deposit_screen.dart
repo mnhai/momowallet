@@ -136,8 +136,8 @@ class _OpenTermDepositScreenState extends ConsumerState<OpenTermDepositScreen> {
   @override
   Widget build(BuildContext context) {
     final productsAsync = ref.watch(savingsProductsProvider);
-    final walletAsync = ref.watch(walletProvider);
-    final walletBalance = walletAsync.value?.availableBalance ?? 0;
+    final walletState = ref.watch(walletProvider);
+    final walletBalance = walletState.wallet?.availableBalance ?? 0;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Mở sổ tiết kiệm')),
