@@ -13,5 +13,7 @@ public enum TransactionType {
     TAILOC_WITHDRAW,
     TAILOC_INTEREST,
     FUND_TOPUP,
-    FUND_WITHDRAW
+    FUND_WITHDRAW,
+    BNPL_PAYMENT,
+    BNPL_REPAYMENT
 }

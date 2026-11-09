@@ -76,7 +76,10 @@ class ApiEndpoints {
   static String groupFundActivities(String id) => '/group-funds/$id/activities';
 
   // BNPL
+  static const String bnplRegister = '/bnpl/register';
   static const String bnplProfile = '/bnpl/profile';
+  static const String bnplServices = '/bnpl/services';
+  static const String bnplPay = '/bnpl/pay';
   static const String bnplRepaymentsQuote = '/bnpl/repayments/quote';
   static const String bnplRepayments = '/bnpl/repayments';
   static const String bnplDebts = '/bnpl/debts';

@@ -98,13 +98,18 @@ public enum ErrorCode {
     FUND_NAME_ALREADY_EXISTS(HttpStatus.CONFLICT, "Tên quỹ nhóm đã tồn tại, vui lòng chọn tên khác"),
 
     // BNPL (BNPL-01..05)
-    BNPL_PROFILE_NOT_FOUND(HttpStatus.NOT_FOUND, "Chưa đăng ký dịch vụ Ví trả sau"),
-    BNPL_NOT_ACTIVE(HttpStatus.FORBIDDEN, "Dịch vụ Ví trả sau đang bị tạm dừng"),
+    BNPL_ALREADY_REGISTERED(HttpStatus.CONFLICT, "Bạn đã đăng ký hồ sơ Ví trả sau"),
+    BNPL_PROFILE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ Ví trả sau"),
+    BNPL_NOT_ACTIVE(HttpStatus.FORBIDDEN, "Ví trả sau không ở trạng thái hoạt động"),
     BNPL_PENDING_REVIEW(HttpStatus.FORBIDDEN, "Hồ sơ Ví trả sau đang trong quá trình xét duyệt"),
-    BNPL_RESTRICTED_OVERDUE(HttpStatus.FORBIDDEN, "Ví trả sau bị hạn chế do có khoản nợ quá hạn"),
-    BNPL_LIMIT_INSUFFICIENT(HttpStatus.UNPROCESSABLE_ENTITY, "Hạn mức khả dụng Ví trả sau không đủ"),
-    BNPL_QUOTE_EXPIRED(HttpStatus.UNPROCESSABLE_ENTITY, "Báo giá thanh toán đã hết hạn, vui lòng lấy báo giá mới"),
+    BNPL_RESTRICTED_OVERDUE(HttpStatus.FORBIDDEN, "Ví trả sau bị tạm khóa do có khoản nợ quá hạn"),
+    BNPL_LIMIT_INSUFFICIENT(HttpStatus.UNPROCESSABLE_ENTITY, "Hạn mức khả dụng Ví trả sau không đủ để thanh toán"),
+    BNPL_SERVICE_UNSUPPORTED(HttpStatus.UNPROCESSABLE_ENTITY, "Dịch vụ không hỗ trợ thanh toán qua Ví trả sau"),
+    BNPL_QUOTE_EXPIRED(HttpStatus.UNPROCESSABLE_ENTITY, "Báo giá thanh toán nợ đã hết hạn"),
+    BNPL_QUOTE_CONSUMED(HttpStatus.UNPROCESSABLE_ENTITY, "Báo giá thanh toán nợ đã được sử dụng"),
     BNPL_AMOUNT_CHANGED(HttpStatus.CONFLICT, "Dư nợ đã thay đổi so với báo giá ban đầu, vui lòng xác nhận lại"),
+    BNPL_NO_DEBT(HttpStatus.UNPROCESSABLE_ENTITY, "Không có dư nợ cần thanh toán"),
+    BNPL_PARTIAL_NOT_ALLOWED_AFTER_DUE(HttpStatus.UNPROCESSABLE_ENTITY, "Không cho phép thanh toán một phần khi đang có khoản nợ quá hạn"),
     BNPL_SOURCE_NOT_OWNED(HttpStatus.FORBIDDEN, "Nguồn tiền thanh toán nợ không thuộc sở hữu của bạn"),
 
     // Expense & Spending Limits (EXP-01..04)

@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/config/app_config.dart';
 import 'core/theme/app_theme.dart';
+import 'features/bnpl/screens/bnpl_dashboard_screen.dart';
+import 'features/bnpl/screens/bnpl_debts_screen.dart';
+import 'features/bnpl/screens/bnpl_register_screen.dart';
+import 'features/bnpl/screens/bnpl_repayment_screen.dart';
 import 'features/groupfund/screens/create_group_fund_screen.dart';
 import 'features/groupfund/screens/group_fund_dashboard_screen.dart';
 import 'features/groupfund/screens/pending_invitations_screen.dart';
@@ -37,12 +41,24 @@ class EWalletApp extends ConsumerWidget {
         '/group-funds': (context) => const GroupFundDashboardScreen(),
         '/group-funds/create': (context) => const CreateGroupFundScreen(),
         '/group-funds/invitations': (context) => const PendingInvitationsScreen(),
+        '/bnpl': (context) => const BnplDashboardScreen(),
+        '/bnpl/register': (context) => const BnplRegisterScreen(),
+        '/bnpl/debts': (context) => const BnplDebtsScreen(),
+        '/bnpl/repayment': (context) => const BnplRepaymentScreen(),
       },
       home: authState.status == AuthStatus.authenticated
           ? Scaffold(
               appBar: AppBar(
                 title: Text(AppConfig.appName),
                 actions: [
+                  IconButton(
+                    icon: const Icon(Icons.credit_card_outlined),
+                    tooltip: 'Ví trả sau',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const BnplDashboardScreen()),
+                    ),
+                  ),
                   IconButton(
                     icon: const Icon(Icons.groups_outlined),
                     tooltip: 'Quỹ nhóm',
@@ -106,14 +122,20 @@ class EWalletApp extends ConsumerWidget {
                         minimumSize: const Size(240, 48),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            )
-          : const LoginScreen(),
-    );
-  }
-}
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const BnplDashboardScreen()),
+                      ),
+                      icon: const Icon(Icons.credit_card),
+                      label: const Text('Ví Trả Sau (BNPL)'),
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(240, 48),
+                        backgroundColor: Colors.deepPurple[700],
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
                   ],
                 ),
               ),
