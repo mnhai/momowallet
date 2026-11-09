@@ -6,5 +6,6 @@ public enum AccountType {
     TERM_DEPOSIT,
     GROUP_FUND,
     SYS_CASH,
-    SYS_BNPL
+    SYS_BNPL,
+    SYS_INTEREST_EXPENSE
 }

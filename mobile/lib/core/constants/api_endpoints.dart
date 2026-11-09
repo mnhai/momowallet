@@ -53,7 +53,14 @@ class ApiEndpoints {
   // Savings
   static const String savingsProducts = '/savings/products';
   static const String termDeposits = '/savings/term-deposits';
+  static const String termDepositsPreview = '/savings/term-deposits/preview';
+  static String termDepositDetail(String id) => '/savings/term-deposits/$id';
+  static String termDepositSettlePreview(String id) => '/savings/term-deposits/$id/settle/preview';
+  static String termDepositSettle(String id) => '/savings/term-deposits/$id/settle';
   static const String tailoc = '/savings/tailoc';
+  static const String tailocDeposit = '/savings/tailoc/deposit';
+  static const String tailocWithdraw = '/savings/tailoc/withdraw';
+  static const String tailocInterestHistory = '/savings/tailoc/interest-history';
 
   // Group Funds
   static const String groups = '/groups';

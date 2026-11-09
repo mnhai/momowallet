@@ -5,6 +5,8 @@ import 'core/config/app_config.dart';
 import 'core/theme/app_theme.dart';
 import 'providers/auth_provider.dart';
 import 'screens/auth/login_screen.dart';
+import 'screens/savings/savings_dashboard_screen.dart';
+import 'screens/savings/open_term_deposit_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,11 +28,23 @@ class EWalletApp extends ConsumerWidget {
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      routes: {
+        '/savings': (context) => const SavingsDashboardScreen(),
+        '/savings/open': (context) => const OpenTermDepositScreen(),
+      },
       home: authState.status == AuthStatus.authenticated
           ? Scaffold(
               appBar: AppBar(
                 title: Text(AppConfig.appName),
                 actions: [
+                  IconButton(
+                    icon: const Icon(Icons.savings_outlined),
+                    tooltip: 'Tiết kiệm',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SavingsDashboardScreen()),
+                    ),
+                  ),
                   IconButton(
                     icon: const Icon(Icons.logout),
                     onPressed: () => ref.read(authStateProvider.notifier).logout(),
@@ -51,6 +65,18 @@ class EWalletApp extends ConsumerWidget {
                     Text(
                       'Số điện thoại: ${authState.user?.phone ?? ""}',
                       style: TextStyle(color: Colors.grey[600]),
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const SavingsDashboardScreen()),
+                      ),
+                      icon: const Icon(Icons.savings),
+                      label: const Text('Tiết kiệm & Ví Tài Lộc'),
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(220, 48),
+                      ),
                     ),
                   ],
                 ),

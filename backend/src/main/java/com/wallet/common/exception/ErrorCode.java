@@ -69,6 +69,12 @@ public enum ErrorCode {
     // Savings (SAV-01..04)
     SAVINGS_PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy gói tiết kiệm kỳ hạn"),
     SAVINGS_DEPOSIT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sổ tiết kiệm"),
+    SAVINGS_AMOUNT_INVALID(HttpStatus.UNPROCESSABLE_ENTITY, "Số tiền gửi hoặc rút không hợp lệ"),
+    MIN_DEPOSIT_AMOUNT_NOT_MET(HttpStatus.UNPROCESSABLE_ENTITY, "Số tiền gửi tối thiểu là 100.000 VND"),
+    DEPOSIT_NOT_ACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "Sổ tiết kiệm không ở trạng thái hoạt động"),
+    TAILOC_SUSPENDED(HttpStatus.UNPROCESSABLE_ENTITY, "Ví Tài Lộc đang bị tạm khóa"),
+    EARLY_WITHDRAW_NOT_ALLOWED(HttpStatus.UNPROCESSABLE_ENTITY, "Gói tiết kiệm không cho phép rút trước hạn"),
+    WITHDRAW_EXCEEDS_BALANCE(HttpStatus.UNPROCESSABLE_ENTITY, "Số tiền rút vượt quá số dư khả dụng"),
 
     // Group Fund (GRP-01..06)
     GROUP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy quỹ nhóm"),
