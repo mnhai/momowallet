@@ -10,6 +10,8 @@ import 'features/bnpl/screens/bnpl_repayment_screen.dart';
 import 'features/groupfund/screens/create_group_fund_screen.dart';
 import 'features/groupfund/screens/group_fund_dashboard_screen.dart';
 import 'features/groupfund/screens/pending_invitations_screen.dart';
+import 'features/notification/screens/notification_center_screen.dart';
+import 'features/notification/widgets/notification_badge_icon.dart';
 import 'providers/auth_provider.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/savings/open_term_deposit_screen.dart';
@@ -45,6 +47,7 @@ class EWalletApp extends ConsumerWidget {
         '/bnpl/register': (context) => const BnplRegisterScreen(),
         '/bnpl/debts': (context) => const BnplDebtsScreen(),
         '/bnpl/repayment': (context) => const BnplRepaymentScreen(),
+        '/notifications': (context) => const NotificationCenterScreen(),
       },
       home: authState.status == AuthStatus.authenticated
           ? Scaffold(
@@ -75,6 +78,7 @@ class EWalletApp extends ConsumerWidget {
                       MaterialPageRoute(builder: (_) => const SavingsDashboardScreen()),
                     ),
                   ),
+                  const NotificationBadgeIcon(),
                   IconButton(
                     icon: const Icon(Icons.logout),
                     onPressed: () => ref.read(authStateProvider.notifier).logout(),

@@ -22,6 +22,10 @@ public interface BnplDebtRepository extends JpaRepository<BnplDebt, UUID> {
 
     long countByProfileIdAndStatus(UUID profileId, BnplDebtStatus status);
 
+    List<BnplDebt> findByDueDateAndStatus(java.time.LocalDate dueDate, BnplDebtStatus status);
+
+    List<BnplDebt> findByDueDateBeforeAndStatusNot(java.time.LocalDate dueDate, BnplDebtStatus status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT d FROM BnplDebt d WHERE d.id = :id")
     Optional<BnplDebt> findByIdForUpdate(@Param("id") UUID id);

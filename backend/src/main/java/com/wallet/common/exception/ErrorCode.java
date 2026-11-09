@@ -118,7 +118,10 @@ public enum ErrorCode {
     DATE_RANGE_INVALID(HttpStatus.BAD_REQUEST, "Khoảng thời gian thống kê không hợp lệ"),
     LIMIT_AMOUNT_INVALID(HttpStatus.UNPROCESSABLE_ENTITY, "Số tiền hạn mức không hợp lệ"),
     LIMIT_BELOW_SPENT(HttpStatus.CONFLICT, "Hạn mức mới nhỏ hơn số tiền đã chi tiêu trong kỳ"),
-    SPENDING_LIMIT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy hạn mức chi tiêu");
+    SPENDING_LIMIT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy hạn mức chi tiêu"),
+
+    // Notification & Automation (Module 10)
+    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy thông báo");
 
     private final HttpStatus httpStatus;
     private final String defaultMessage;

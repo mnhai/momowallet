@@ -43,6 +43,7 @@ public class SecurityConfig {
                     "/banks/**",
                     "/banks",
                     "/savings/products",
+                    "/reconciliation/**",
                     "/error",
                     "/v3/api-docs/**",
                     "/swagger-ui/**"

@@ -19,6 +19,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID>,
 
     Page<Transaction> findByInitiatorUserIdOrCounterpartyUserIdOrderByCreatedAtDesc(UUID initiatorUserId, UUID counterpartyUserId, Pageable pageable);
 
+    java.util.List<Transaction> findByStatus(TransactionStatus status);
+
     @org.springframework.data.jpa.repository.Query("SELECT t FROM Transaction t WHERE (t.initiatorUserId = :userId OR t.counterpartyUserId = :userId) " +
            "AND t.status = :status AND t.createdAt >= :fromUtc AND t.createdAt < :toUtc ORDER BY t.createdAt ASC")
     java.util.List<Transaction> findUserTransactionsInPeriod(
