@@ -21,6 +21,11 @@ class ApiEndpoints {
   static const String ekycUpload = '/ekyc/upload';
   static const String ekycVerify = '/ekyc/verify';
   static const String ekycStatus = '/ekyc/status';
+  static const String ekycSessions = '/ekyc/sessions';
+  static const String ekycMe = '/ekyc/me';
+  static String ekycImage(String id, String slot) => '/ekyc/$id/images/$slot';
+  static String ekycSubmit(String id) => '/ekyc/$id/submit';
+  static String ekycProfile(String id) => '/ekyc/$id';
 
   // Wallet & Transactions
   static const String wallet = '/wallet';
