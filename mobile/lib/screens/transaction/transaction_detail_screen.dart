@@ -1,13 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../features/expense/models/expense_category.dart';
+import '../../features/expense/repositories/expense_repository.dart';
+import '../../features/expense/screens/category_picker_sheet.dart';
 import '../../models/transaction.dart';
 
-class TransactionDetailScreen extends StatelessWidget {
+class TransactionDetailScreen extends ConsumerStatefulWidget {
   final TransactionModel transaction;
 
   const TransactionDetailScreen({super.key, required this.transaction});
+
+  @override
+  ConsumerState<TransactionDetailScreen> createState() => _TransactionDetailScreenState();
+}
+
+class _TransactionDetailScreenState extends ConsumerState<TransactionDetailScreen> {
+  ExpenseCategoryModel? _assignedCategory;
+  bool _isUpdatingCategory = false;
 
   String _formatCurrency(int amount) {
     final str = amount.toString();
@@ -87,11 +99,49 @@ class TransactionDetailScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _chooseCategory() async {
+    final selected = await CategoryPickerSheet.show(
+      context,
+      initialCategoryId: _assignedCategory?.id,
+    );
+
+    if (selected != null && mounted) {
+      setState(() {
+        _isUpdatingCategory = true;
+      });
+      try {
+        final repo = ref.read(expenseRepositoryProvider);
+        final result = await repo.assignCategory(widget.transaction.id, selected.id);
+        if (mounted) {
+          setState(() {
+            _assignedCategory = result;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Đã gán danh mục: ${result.nameVi}')),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Lỗi phân loại giao dịch: $e')),
+          );
+        }
+      } finally {
+        if (mounted) {
+          setState(() {
+            _isUpdatingCategory = false;
+          });
+        }
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final statusColor = _getStatusColor(transaction.status);
-    final statusText = _getStatusText(transaction.status);
-    final statusIcon = _getStatusIcon(transaction.status);
+    final txn = widget.transaction;
+    final statusColor = _getStatusColor(txn.status);
+    final statusText = _getStatusText(txn.status);
+    final statusIcon = _getStatusIcon(txn.status);
 
     return Scaffold(
       appBar: AppBar(
@@ -136,7 +186,7 @@ class TransactionDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    _formatCurrency(transaction.amount),
+                    _formatCurrency(txn.amount),
                     style: const TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
@@ -145,7 +195,7 @@ class TransactionDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    _getTypeTitle(transaction.type),
+                    _getTypeTitle(txn.type),
                     style: TextStyle(
                       fontSize: 14,
                       color: Colors.grey[600],
@@ -179,13 +229,13 @@ class TransactionDetailScreen extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          transaction.code,
+                          txn.code,
                           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                         ),
                         const SizedBox(width: 4),
                         InkWell(
                           onTap: () {
-                            Clipboard.setData(ClipboardData(text: transaction.code));
+                            Clipboard.setData(ClipboardData(text: txn.code));
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(content: Text('Đã sao chép mã giao dịch')),
                             );
@@ -199,83 +249,115 @@ class TransactionDetailScreen extends StatelessWidget {
                   _buildDetailRow(
                     context,
                     label: 'Thời gian tạo',
-                    value: _formatDateTime(transaction.createdAt),
+                    value: _formatDateTime(txn.createdAt),
                   ),
-                  if (transaction.completedAt != null) ...[
+                  if (txn.completedAt != null) ...[
                     const Divider(height: 20),
                     _buildDetailRow(
                       context,
                       label: 'Thời gian hoàn tất',
-                      value: _formatDateTime(transaction.completedAt),
+                      value: _formatDateTime(txn.completedAt),
                     ),
                   ],
                   const Divider(height: 20),
                   _buildDetailRow(
                     context,
                     label: 'Phí giao dịch',
-                    value: transaction.fee == 0 ? 'Miễn phí (0 đ)' : _formatCurrency(transaction.fee),
+                    value: txn.fee == 0 ? 'Miễn phí (0 đ)' : _formatCurrency(txn.fee),
                   ),
                   const Divider(height: 20),
                   _buildDetailRow(
                     context,
                     label: 'Tổng số tiền',
-                    value: _formatCurrency(transaction.totalAmount),
+                    value: _formatCurrency(txn.totalAmount),
                     isBold: true,
                   ),
 
-                  // Counterparty info
-                  if (transaction.counterpartyInfo != null) ...[
+                  // Expense Category (EXP-02)
+                  if (txn.status.toUpperCase() == 'SUCCESS') ...[
                     const Divider(height: 20),
-                    if (transaction.counterpartyInfo!.name != null)
+                    _buildDetailRow(
+                      context,
+                      label: 'Danh mục chi tiêu',
+                      valueWidget: _isUpdatingCategory
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : InkWell(
+                              onTap: _chooseCategory,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _assignedCategory?.nameVi ?? 'Chưa phân loại',
+                                    style: TextStyle(
+                                      color: _assignedCategory != null ? AppTheme.primaryColor : Colors.grey.shade600,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const Icon(Icons.edit, size: 14, color: AppTheme.primaryColor),
+                                ],
+                              ),
+                            ),
+                    ),
+                  ],
+
+                  // Counterparty info
+                  if (txn.counterpartyInfo != null) ...[
+                    const Divider(height: 20),
+                    if (txn.counterpartyInfo!.name != null)
                       _buildDetailRow(
                         context,
-                        label: transaction.type == 'TRANSFER' ? 'Người nhận / gửi' : 'Chủ tài khoản',
-                        value: transaction.counterpartyInfo!.name!,
+                        label: txn.type == 'TRANSFER' ? 'Người nhận / gửi' : 'Chủ tài khoản',
+                        value: txn.counterpartyInfo!.name!,
                         isBold: true,
                       ),
-                    if (transaction.counterpartyInfo!.phoneMasked != null) ...[
+                    if (txn.counterpartyInfo!.phoneMasked != null) ...[
                       const SizedBox(height: 8),
                       _buildDetailRow(
                         context,
                         label: 'Số điện thoại',
-                        value: transaction.counterpartyInfo!.phoneMasked!,
+                        value: txn.counterpartyInfo!.phoneMasked!,
                       ),
                     ],
-                    if (transaction.counterpartyInfo!.bankName != null) ...[
+                    if (txn.counterpartyInfo!.bankName != null) ...[
                       const SizedBox(height: 8),
                       _buildDetailRow(
                         context,
                         label: 'Ngân hàng',
-                        value: transaction.counterpartyInfo!.bankName!,
+                        value: txn.counterpartyInfo!.bankName!,
                       ),
                     ],
-                    if (transaction.counterpartyInfo!.accountNumberMasked != null) ...[
+                    if (txn.counterpartyInfo!.accountNumberMasked != null) ...[
                       const SizedBox(height: 8),
                       _buildDetailRow(
                         context,
                         label: 'Số tài khoản',
-                        value: transaction.counterpartyInfo!.accountNumberMasked!,
+                        value: txn.counterpartyInfo!.accountNumberMasked!,
                       ),
                     ],
                   ],
 
                   // Note
-                  if (transaction.note != null && transaction.note!.isNotEmpty) ...[
+                  if (txn.note != null && txn.note!.isNotEmpty) ...[
                     const Divider(height: 20),
                     _buildDetailRow(
                       context,
                       label: 'Lời nhắn',
-                      value: transaction.note!,
+                      value: txn.note!,
                     ),
                   ],
 
                   // Failure Reason
-                  if (transaction.failureReason != null && transaction.failureReason!.isNotEmpty) ...[
+                  if (txn.failureReason != null && txn.failureReason!.isNotEmpty) ...[
                     const Divider(height: 20),
                     _buildDetailRow(
                       context,
                       label: 'Lý do lỗi',
-                      value: transaction.failureReason!,
+                      value: txn.failureReason!,
                       valueColor: AppTheme.errorColor,
                     ),
                   ],

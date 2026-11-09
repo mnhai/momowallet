@@ -42,9 +42,13 @@ class ApiEndpoints {
   static const String banks = '/banks';
   static const String bankLinks = '/bank-links';
 
-  // Expense
+  // Expense (EXP-01..04)
   static const String expenseStats = '/expense/stats';
   static const String expenseLimits = '/expense/limits';
+  static const String expenseLimitPreview = '/expense/limits/preview';
+  static const String expenseCategories = '/expense/categories';
+  static String expenseLimitDetail(String id) => '/expense/limits/$id';
+  static String transactionCategory(String txnId) => '/transactions/$txnId/category';
 
   // Savings
   static const String savingsProducts = '/savings/products';

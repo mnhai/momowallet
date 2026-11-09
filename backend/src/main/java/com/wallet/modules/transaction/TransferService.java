@@ -36,6 +36,8 @@ public class TransferService {
     private final IdempotencyService idempotencyService;
     private final OutboxPublisher outboxPublisher;
     private final ObjectMapper objectMapper;
+    private final com.wallet.modules.expense.SpendingLimitEvaluator spendingLimitEvaluator;
+    private final com.wallet.modules.expense.ExpenseClassificationService expenseClassificationService;
 
     public TransferService(UserRepository userRepository,
                            WalletService walletService,
@@ -46,7 +48,9 @@ public class TransferService {
                            StepUpService stepUpService,
                            IdempotencyService idempotencyService,
                            OutboxPublisher outboxPublisher,
-                           ObjectMapper objectMapper) {
+                           ObjectMapper objectMapper,
+                           com.wallet.modules.expense.SpendingLimitEvaluator spendingLimitEvaluator,
+                           com.wallet.modules.expense.ExpenseClassificationService expenseClassificationService) {
         this.userRepository = userRepository;
         this.walletService = walletService;
         this.accountRepository = accountRepository;
@@ -57,6 +61,8 @@ public class TransferService {
         this.idempotencyService = idempotencyService;
         this.outboxPublisher = outboxPublisher;
         this.objectMapper = objectMapper;
+        this.spendingLimitEvaluator = spendingLimitEvaluator;
+        this.expenseClassificationService = expenseClassificationService;
     }
 
     @Transactional(readOnly = true)
@@ -172,6 +178,18 @@ public class TransferService {
 
         // 9. Outbox publish TXN_COMPLETED
         outboxPublisher.publish("TXN_COMPLETED", "TRANSACTION", txn.getId().toString(), txn);
+
+        // 9.1. Assign category if specified during transfer (EXP-02)
+        if (req.categoryId() != null) {
+            try {
+                expenseClassificationService.assignCategory(senderId, txn.getId(), req.categoryId());
+            } catch (Exception e) {
+                // Do not fail transaction if category assignment encounters non-critical error
+            }
+        }
+
+        // 9.2. Evaluate spending limits for sender (EXP-04)
+        spendingLimitEvaluator.evaluateLimitsForUser(senderId);
 
         // 10. Complete idempotency and build response
         CounterpartyInfo counterpartyInfo = CounterpartyInfo.builder()

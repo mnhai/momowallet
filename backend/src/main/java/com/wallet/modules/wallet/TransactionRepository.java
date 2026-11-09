@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface TransactionRepository extends JpaRepository<Transaction, UUID> {
+public interface TransactionRepository extends JpaRepository<Transaction, UUID>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<Transaction> {
 
     Optional<Transaction> findByCode(String code);
 
@@ -18,4 +18,12 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
     long countByBankLinkIdAndStatus(UUID bankLinkId, TransactionStatus status);
 
     Page<Transaction> findByInitiatorUserIdOrCounterpartyUserIdOrderByCreatedAtDesc(UUID initiatorUserId, UUID counterpartyUserId, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query("SELECT t FROM Transaction t WHERE (t.initiatorUserId = :userId OR t.counterpartyUserId = :userId) " +
+           "AND t.status = :status AND t.createdAt >= :fromUtc AND t.createdAt < :toUtc ORDER BY t.createdAt ASC")
+    java.util.List<Transaction> findUserTransactionsInPeriod(
+            @org.springframework.data.repository.query.Param("userId") UUID userId,
+            @org.springframework.data.repository.query.Param("status") TransactionStatus status,
+            @org.springframework.data.repository.query.Param("fromUtc") java.time.OffsetDateTime fromUtc,
+            @org.springframework.data.repository.query.Param("toUtc") java.time.OffsetDateTime toUtc);
 }

@@ -20,5 +20,8 @@ public record TransactionResponse(
         OffsetDateTime completedAt,
         String failureReason,
         String note,
-        CounterpartyInfo counterpartyInfo
+        CounterpartyInfo counterpartyInfo,
+        com.wallet.modules.expense.dto.ExpenseCategoryResponse category,
+        String direction,
+        Long signedAmount
 ) {}

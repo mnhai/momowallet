@@ -42,9 +42,21 @@ public class TransactionController {
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<TransactionResponse>>> getUserTransactions(
+            @RequestParam(name = "from", required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+            @RequestParam(name = "to", required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to,
+            @RequestParam(name = "type", required = false) com.wallet.modules.wallet.TransactionType type,
+            @RequestParam(name = "status", required = false) com.wallet.modules.wallet.TransactionStatus status,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         UUID userId = getCurrentUserId();
-        List<TransactionResponse> items = transactionQueryService.getUserTransactions(userId, pageable).getContent();
+        if (from != null && to != null) {
+            if (from.isAfter(to)) {
+                throw new AppException(ErrorCode.DATE_RANGE_INVALID, "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc");
+            }
+            if (java.time.temporal.ChronoUnit.DAYS.between(from, to) > 366) {
+                throw new AppException(ErrorCode.DATE_RANGE_INVALID, "Khoảng thời gian vượt quá 366 ngày");
+            }
+        }
+        List<TransactionResponse> items = transactionQueryService.getUserTransactions(userId, from, to, type, status, pageable).getContent();
         return ResponseEntity.ok(ApiResponse.ok(items));
     }
 }

@@ -30,15 +30,21 @@ public class TransactionQueryService {
     private final TransactionRepository transactionRepository;
     private final BankLinkRepository bankLinkRepository;
     private final BankRepository bankRepository;
+    private final com.wallet.modules.expense.TxnUserMetaRepository txnUserMetaRepository;
+    private final com.wallet.modules.expense.ExpenseCategoryRepository expenseCategoryRepository;
 
     public TransactionQueryService(UserRepository userRepository,
                                    TransactionRepository transactionRepository,
                                    BankLinkRepository bankLinkRepository,
-                                   BankRepository bankRepository) {
+                                   BankRepository bankRepository,
+                                   com.wallet.modules.expense.TxnUserMetaRepository txnUserMetaRepository,
+                                   com.wallet.modules.expense.ExpenseCategoryRepository expenseCategoryRepository) {
         this.userRepository = userRepository;
         this.transactionRepository = transactionRepository;
         this.bankLinkRepository = bankLinkRepository;
         this.bankRepository = bankRepository;
+        this.txnUserMetaRepository = txnUserMetaRepository;
+        this.expenseCategoryRepository = expenseCategoryRepository;
     }
 
     public RecipientLookupResponse lookupRecipient(UUID currentUserId, String phone) {
@@ -87,8 +93,41 @@ public class TransactionQueryService {
     }
 
     public Page<TransactionResponse> getUserTransactions(UUID currentUserId, Pageable pageable) {
-        Page<Transaction> page = transactionRepository
-                .findByInitiatorUserIdOrCounterpartyUserIdOrderByCreatedAtDesc(currentUserId, currentUserId, pageable);
+        return getUserTransactions(currentUserId, null, null, null, null, pageable);
+    }
+
+    public Page<TransactionResponse> getUserTransactions(UUID currentUserId,
+                                                         java.time.LocalDate from,
+                                                         java.time.LocalDate to,
+                                                         TransactionType type,
+                                                         com.wallet.modules.wallet.TransactionStatus status,
+                                                         Pageable pageable) {
+        Page<Transaction> page;
+        if (from == null && to == null && type == null && status == null) {
+            page = transactionRepository
+                    .findByInitiatorUserIdOrCounterpartyUserIdOrderByCreatedAtDesc(currentUserId, currentUserId, pageable);
+        } else {
+            java.time.OffsetDateTime fromUtc = from != null ? from.atStartOfDay(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toOffsetDateTime() : java.time.OffsetDateTime.MIN;
+            java.time.OffsetDateTime toUtc = to != null ? to.plusDays(1).atStartOfDay(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toOffsetDateTime() : java.time.OffsetDateTime.MAX;
+
+            page = transactionRepository.findAll((root, query, cb) -> {
+                var initiatorOrCounterparty = cb.or(
+                        cb.equal(root.get("initiatorUserId"), currentUserId),
+                        cb.equal(root.get("counterpartyUserId"), currentUserId)
+                );
+                var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+                predicates.add(initiatorOrCounterparty);
+                predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), fromUtc));
+                predicates.add(cb.lessThan(root.get("createdAt"), toUtc));
+                if (type != null) {
+                    predicates.add(cb.equal(root.get("type"), type));
+                }
+                if (status != null) {
+                    predicates.add(cb.equal(root.get("status"), status));
+                }
+                return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+            }, pageable);
+        }
         return page.map(txn -> toTransactionResponse(currentUserId, txn));
     }
 
@@ -96,6 +135,27 @@ public class TransactionQueryService {
         CounterpartyInfo counterpartyInfo = buildCounterpartyInfo(currentUserId, txn);
         long fee = txn.getFee() != null ? txn.getFee() : 0L;
         long amount = txn.getAmount() != null ? txn.getAmount() : 0L;
+
+        // Calculate direction and signedAmount
+        String direction = "OUT";
+        long signedAmount = -(amount + fee);
+
+        if (txn.getType() == TransactionType.TOPUP) {
+            direction = "IN";
+            signedAmount = amount;
+        } else if (currentUserId != null && currentUserId.equals(txn.getCounterpartyUserId())) {
+            direction = "IN";
+            signedAmount = amount;
+        }
+
+        // Fetch category if any
+        com.wallet.modules.expense.dto.ExpenseCategoryResponse categoryResponse = null;
+        if (currentUserId != null) {
+            categoryResponse = txnUserMetaRepository.findByUserIdAndTransactionId(currentUserId, txn.getId())
+                    .flatMap(meta -> meta.getCategoryId() != null ? expenseCategoryRepository.findById(meta.getCategoryId()) : java.util.Optional.empty())
+                    .map(com.wallet.modules.expense.dto.ExpenseCategoryResponse::from)
+                    .orElse(null);
+        }
 
         return TransactionResponse.builder()
                 .id(txn.getId())
@@ -110,6 +170,9 @@ public class TransactionQueryService {
                 .failureReason(txn.getFailureReason())
                 .note(txn.getNote())
                 .counterpartyInfo(counterpartyInfo)
+                .category(categoryResponse)
+                .direction(direction)
+                .signedAmount(signedAmount)
                 .build();
     }
 

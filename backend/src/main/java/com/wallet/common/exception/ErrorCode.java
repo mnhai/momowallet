@@ -83,7 +83,15 @@ public enum ErrorCode {
     BNPL_LIMIT_INSUFFICIENT(HttpStatus.UNPROCESSABLE_ENTITY, "Hạn mức khả dụng Ví trả sau không đủ"),
     BNPL_QUOTE_EXPIRED(HttpStatus.UNPROCESSABLE_ENTITY, "Báo giá thanh toán đã hết hạn, vui lòng lấy báo giá mới"),
     BNPL_AMOUNT_CHANGED(HttpStatus.CONFLICT, "Dư nợ đã thay đổi so với báo giá ban đầu, vui lòng xác nhận lại"),
-    BNPL_SOURCE_NOT_OWNED(HttpStatus.FORBIDDEN, "Nguồn tiền thanh toán nợ không thuộc sở hữu của bạn");
+    BNPL_SOURCE_NOT_OWNED(HttpStatus.FORBIDDEN, "Nguồn tiền thanh toán nợ không thuộc sở hữu của bạn"),
+
+    // Expense & Spending Limits (EXP-01..04)
+    CATEGORY_INVALID(HttpStatus.UNPROCESSABLE_ENTITY, "Danh mục chi tiêu không hợp lệ"),
+    TXN_NOT_CATEGORIZABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Giao dịch không hợp lệ để phân loại"),
+    DATE_RANGE_INVALID(HttpStatus.BAD_REQUEST, "Khoảng thời gian thống kê không hợp lệ"),
+    LIMIT_AMOUNT_INVALID(HttpStatus.UNPROCESSABLE_ENTITY, "Số tiền hạn mức không hợp lệ"),
+    LIMIT_BELOW_SPENT(HttpStatus.CONFLICT, "Hạn mức mới nhỏ hơn số tiền đã chi tiêu trong kỳ"),
+    SPENDING_LIMIT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy hạn mức chi tiêu");
 
     private final HttpStatus httpStatus;
     private final String defaultMessage;
