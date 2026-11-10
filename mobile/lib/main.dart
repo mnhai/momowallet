@@ -7,15 +7,24 @@ import 'features/bnpl/screens/bnpl_dashboard_screen.dart';
 import 'features/bnpl/screens/bnpl_debts_screen.dart';
 import 'features/bnpl/screens/bnpl_register_screen.dart';
 import 'features/bnpl/screens/bnpl_repayment_screen.dart';
+import 'features/expense/screens/spending_limits_screen.dart';
+import 'features/expense/screens/spending_stats_screen.dart';
 import 'features/groupfund/screens/create_group_fund_screen.dart';
 import 'features/groupfund/screens/group_fund_dashboard_screen.dart';
 import 'features/groupfund/screens/pending_invitations_screen.dart';
 import 'features/notification/screens/notification_center_screen.dart';
-import 'features/notification/widgets/notification_badge_icon.dart';
 import 'providers/auth_provider.dart';
 import 'screens/auth/login_screen.dart';
+import 'screens/auth/register_screen.dart';
+import 'screens/bank/bank_links_screen.dart';
+import 'screens/bank/link_bank_screen.dart';
+import 'screens/ekyc/ekyc_intro_screen.dart';
+import 'screens/home/home_screen.dart';
 import 'screens/savings/open_term_deposit_screen.dart';
 import 'screens/savings/savings_dashboard_screen.dart';
+import 'screens/transaction/topup_screen.dart';
+import 'screens/transaction/transfer_screen.dart';
+import 'screens/transaction/withdraw_screen.dart';
 import 'widgets/mobile_device_frame.dart';
 
 void main() {
@@ -40,6 +49,14 @@ class EWalletApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       routes: {
+        '/login': (context) => const LoginScreen(),
+        '/register': (context) => const RegisterScreen(),
+        '/home': (context) => const HomeScreen(),
+        '/topup': (context) => const TopupScreen(),
+        '/withdraw': (context) => const WithdrawScreen(),
+        '/transfer': (context) => const TransferScreen(),
+        '/banks': (context) => const BankLinksScreen(),
+        '/link-bank': (context) => const LinkBankScreen(),
         '/savings': (context) => const SavingsDashboardScreen(),
         '/savings/open': (context) => const OpenTermDepositScreen(),
         '/group-funds': (context) => const GroupFundDashboardScreen(),
@@ -49,103 +66,13 @@ class EWalletApp extends ConsumerWidget {
         '/bnpl/register': (context) => const BnplRegisterScreen(),
         '/bnpl/debts': (context) => const BnplDebtsScreen(),
         '/bnpl/repayment': (context) => const BnplRepaymentScreen(),
+        '/expense/stats': (context) => const SpendingStatsScreen(),
+        '/expense/limits': (context) => const SpendingLimitsScreen(),
         '/notifications': (context) => const NotificationCenterScreen(),
+        '/ekyc': (context) => const EkycIntroScreen(),
       },
       home: authState.status == AuthStatus.authenticated
-          ? Scaffold(
-              appBar: AppBar(
-                title: Text(AppConfig.appName),
-                actions: [
-                  IconButton(
-                    icon: const Icon(Icons.credit_card_outlined),
-                    tooltip: 'Ví trả sau',
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const BnplDashboardScreen()),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.groups_outlined),
-                    tooltip: 'Quỹ nhóm',
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const GroupFundDashboardScreen()),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.savings_outlined),
-                    tooltip: 'Tiết kiệm',
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const SavingsDashboardScreen()),
-                    ),
-                  ),
-                  const NotificationBadgeIcon(),
-                  IconButton(
-                    icon: const Icon(Icons.logout),
-                    onPressed: () => ref.read(authStateProvider.notifier).logout(),
-                  ),
-                ],
-              ),
-              body: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.check_circle_outline, size: 64, color: Colors.green),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Xin chào, ${authState.user?.fullName ?? "Người dùng"}!',
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Số điện thoại: ${authState.user?.phone ?? ""}',
-                      style: TextStyle(color: Colors.grey[600]),
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton.icon(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const GroupFundDashboardScreen()),
-                      ),
-                      icon: const Icon(Icons.groups),
-                      label: const Text('Quỹ Nhóm (Group Fund)'),
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size(240, 48),
-                        backgroundColor: Colors.blue[700],
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    ElevatedButton.icon(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const SavingsDashboardScreen()),
-                      ),
-                      icon: const Icon(Icons.savings),
-                      label: const Text('Tiết kiệm & Ví Tài Lộc'),
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size(240, 48),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    ElevatedButton.icon(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const BnplDashboardScreen()),
-                      ),
-                      icon: const Icon(Icons.credit_card),
-                      label: const Text('Ví Trả Sau (BNPL)'),
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size(240, 48),
-                        backgroundColor: Colors.deepPurple[700],
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )
+          ? const HomeScreen()
           : const LoginScreen(),
     );
   }
