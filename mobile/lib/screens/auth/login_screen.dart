@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import 'register_screen.dart';
 
@@ -44,7 +45,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Đăng nhập thành công!')),
+        const SnackBar(
+          content: Text('Đăng nhập thành công!'),
+          backgroundColor: AppTheme.textSuccess,
+        ),
       );
     }
   }
@@ -54,214 +58,286 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       const SnackBar(
         content: Row(
           children: [
-            Icon(Icons.fingerprint, color: Colors.white),
+            Icon(Icons.fingerprint, color: Colors.white, size: 20),
             SizedBox(width: 8),
-            Text('Đang xác thực sinh trắc học FaceID / Vân tay...'),
+            Text('Đang xác thực FaceID / Vân tay...'),
           ],
         ),
+        backgroundColor: AppTheme.fillAccent,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final authState = ref.watch(authStateProvider);
     final isLocked = authState.status == AuthStatus.locked ||
         authState.errorCode == 'LOGIN_TEMP_LOCKED';
 
     return Scaffold(
+      backgroundColor: AppTheme.surface2,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 48),
-                Center(
-                  child: Container(
-                    width: 80,
-                    height: 80,
-                    decoration: BoxDecoration(
-                      color: theme.primaryColor.withOpacity(0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.account_balance_wallet,
-                      size: 40,
-                      color: theme.primaryColor,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'Chào mừng trở lại',
-                  style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Đăng nhập vào Ví điện tử của bạn',
-                  style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 32),
-
-                // Error / Lockout Banner
-                if (isLocked)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 20),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.amber[50],
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.amber[400]!),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Icon(Icons.lock_clock, color: Colors.amber[800], size: 24),
-                        const SizedBox(width: 12),
-                        Expanded(
+                        const SizedBox(height: 16),
+
+                        // Logo và tiêu đề chuẩn mockup: .ic 44px + Chào mừng trở lại
+                        Center(
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                'Tài khoản tạm khóa',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.amber[900],
+                              Container(
+                                width: 44,
+                                height: 44,
+                                margin: const EdgeInsets.only(bottom: 8),
+                                decoration: const BoxDecoration(
+                                  color: AppTheme.bgAccent,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.account_balance_wallet,
+                                  size: 22,
+                                  color: AppTheme.textAccent,
                                 ),
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                authState.errorMessage ??
-                                    'Bạn đã nhập sai mật khẩu quá 5 lần. Tài khoản tạm khóa 15 phút.',
-                                style: TextStyle(fontSize: 13, color: Colors.amber[900]),
+                              const Text(
+                                'Chào mừng trở lại',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppTheme.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              const Text(
+                                'Đăng nhập để tiếp tục',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.textMuted,
+                                ),
                               ),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                  )
-                else if (authState.errorMessage != null)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 20),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.red[50],
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.red[200]!),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.error_outline, color: Colors.red, size: 20),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            authState.errorMessage!,
-                            style: const TextStyle(color: Colors.red, fontSize: 13),
+
+                        const SizedBox(height: 20),
+
+                        // Banner lỗi khóa tài khoản
+                        if (isLocked)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 14),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: AppTheme.bgWarning,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.warning_amber_rounded, color: AppTheme.textWarning, size: 18),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    authState.errorMessage ?? 'Tài khoản bị tạm khóa 15 phút do nhập sai 5 lần.',
+                                    style: const TextStyle(fontSize: 11, color: AppTheme.textWarning, fontWeight: FontWeight.w500),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (authState.errorMessage != null)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 14),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: AppTheme.bgDanger,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.error_outline, color: AppTheme.textDanger, size: 18),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    authState.errorMessage!,
+                                    style: const TextStyle(fontSize: 11, color: AppTheme.textDanger),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
+
+                        // Input: Số điện thoại hoặc email (.in)
+                        TextFormField(
+                          controller: _phoneController,
+                          keyboardType: TextInputType.phone,
+                          style: const TextStyle(fontSize: 13, color: AppTheme.textPrimary),
+                          decoration: InputDecoration(
+                            hintText: 'Số điện thoại hoặc email',
+                            hintStyle: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                            suffixIcon: const Icon(Icons.person_outline, size: 18, color: AppTheme.textSecondary),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: const BorderSide(color: AppTheme.borderStrong, width: 0.5),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: const BorderSide(color: AppTheme.borderStrong, width: 0.5),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: const BorderSide(color: AppTheme.fillAccent, width: 1.0),
+                            ),
+                          ),
+                          validator: (value) =>
+                              value == null || value.trim().isEmpty ? 'Vui lòng nhập số điện thoại' : null,
+                        ),
+
+                        const SizedBox(height: 10),
+
+                        // Input: Mật khẩu (.in)
+                        TextFormField(
+                          controller: _passwordController,
+                          obscureText: _obscurePassword,
+                          style: const TextStyle(fontSize: 13, color: AppTheme.textPrimary),
+                          decoration: InputDecoration(
+                            hintText: 'Mật khẩu',
+                            hintStyle: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                                size: 18,
+                                color: AppTheme.textSecondary,
+                              ),
+                              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: const BorderSide(color: AppTheme.borderStrong, width: 0.5),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: const BorderSide(color: AppTheme.borderStrong, width: 0.5),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: const BorderSide(color: AppTheme.fillAccent, width: 1.0),
+                            ),
+                          ),
+                          validator: (value) =>
+                              value == null || value.isEmpty ? 'Vui lòng nhập mật khẩu' : null,
+                        ),
+
+                        const SizedBox(height: 8),
+
+                        // Quên mật khẩu? (Right-aligned, textAccent)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: InkWell(
+                            onTap: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Chức năng Quên mật khẩu đang được xử lý.')),
+                              );
+                            },
+                            child: const Text(
+                              'Quên mật khẩu?',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppTheme.textAccent,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 14),
+
+                        // Nút Đăng nhập (.bt)
+                        ElevatedButton(
+                          onPressed: (_isLoading || isLocked) ? null : _handleLogin,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.fillAccent,
+                            foregroundColor: AppTheme.onAccent,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          child: _isLoading
+                              ? const SizedBox(
+                                  height: 16,
+                                  width: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Text('Đăng nhập', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                        ),
+
+                        const SizedBox(height: 8),
+
+                        // Nút Dùng FaceID hoặc vân tay (.b2)
+                        OutlinedButton.icon(
+                          onPressed: (_isLoading || isLocked) ? null : _handleBiometricLogin,
+                          icon: const Icon(Icons.fingerprint, size: 18, color: AppTheme.textPrimary),
+                          label: const Text(
+                            'Dùng FaceID hoặc vân tay',
+                            style: TextStyle(fontSize: 12, color: AppTheme.textPrimary),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            side: const BorderSide(color: AppTheme.borderStrong, width: 0.5),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                        ),
+
+                        const SizedBox(height: 14),
+
+                        // Chưa có tài khoản? Đăng ký
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Text(
+                              'Chưa có tài khoản? ',
+                              style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                            ),
+                            InkWell(
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(builder: (context) => const RegisterScreen()),
+                                );
+                              },
+                              child: const Text(
+                                'Đăng ký',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppTheme.textAccent,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-
-                TextFormField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Số điện thoại',
-                    prefixIcon: Icon(Icons.phone_outlined),
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) =>
-                      value == null || value.trim().isEmpty ? 'Vui lòng nhập số điện thoại' : null,
                 ),
-                const SizedBox(height: 16),
 
-                TextFormField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  decoration: InputDecoration(
-                    labelText: 'Mật khẩu',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: Icon(_obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined),
-                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                    ),
+                // Footer notice: "Sai 5 lần sẽ bị khóa 15 phút"
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    'Sai 5 lần sẽ bị khóa 15 phút',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
                   ),
-                  validator: (value) =>
-                      value == null || value.isEmpty ? 'Vui lòng nhập mật khẩu' : null,
-                ),
-                const SizedBox(height: 12),
-
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Chức năng Quên mật khẩu qua OTP')),
-                      );
-                    },
-                    child: const Text('Quên mật khẩu?'),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                ElevatedButton(
-                  onPressed: (_isLoading || isLocked) ? null : _handleLogin,
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Text('Đăng nhập', style: TextStyle(fontSize: 16)),
-                ),
-                const SizedBox(height: 12),
-
-                // Biometric Login Button (FaceID / Vân tay)
-                OutlinedButton.icon(
-                  onPressed: (_isLoading || isLocked) ? null : _handleBiometricLogin,
-                  icon: const Icon(Icons.fingerprint, size: 24),
-                  label: const Text(
-                    'Đăng nhập FaceID / Vân tay',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    side: BorderSide(color: theme.primaryColor.withOpacity(0.5)),
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text('Chưa có tài khoản?'),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (context) => const RegisterScreen(),
-                          ),
-                        );
-                      },
-                      child: const Text('Đăng ký ngay'),
-                    ),
-                  ],
                 ),
               ],
             ),

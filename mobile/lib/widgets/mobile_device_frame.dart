@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
+
 class MobileDeviceFrame extends StatelessWidget {
   final Widget child;
 
@@ -12,93 +14,70 @@ class MobileDeviceFrame extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        // Trên màn hình điện thoại thực tế, render trực tiếp full màn hình
         if (constraints.maxWidth <= 500) {
           return child;
         }
 
+        // Trên màn hình Web / Desktop máy tính: bọc trong khung điện thoại chuẩn mockup DESIGN.md
         return Scaffold(
-          backgroundColor: const Color(0xFF131722),
+          backgroundColor: AppTheme.surface0,
           body: Center(
             child: Container(
-              width: 395,
-              height: 840,
+              margin: const EdgeInsets.symmetric(vertical: 24),
+              width: 390,
+              height: 820,
               decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: BorderRadius.circular(50),
-                boxShadow: const [
+                color: AppTheme.surface2,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: AppTheme.borderStrong,
+                  width: 1.0,
+                ),
+                boxShadow: [
                   BoxShadow(
-                    color: Color(0x66000000),
-                    blurRadius: 40,
-                    offset: Offset(0, 20),
-                  ),
-                  BoxShadow(
-                    color: Color(0x222196F3),
-                    blurRadius: 60,
-                    spreadRadius: 2,
+                    color: Colors.black.withOpacity(0.06),
+                    blurRadius: 30,
+                    offset: const Offset(0, 12),
                   ),
                 ],
-                border: Border.all(
-                  color: const Color(0xFF2D3748),
-                  width: 6,
-                ),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(44),
-                child: Stack(
-                  fit: StackFit.expand,
+                borderRadius: BorderRadius.circular(23),
+                child: Column(
                   children: [
-                    Positioned.fill(child: child),
-
-                    // Dynamic Island / Camera notch phía trên
-                    Positioned(
-                      top: 10,
-                      left: 0,
-                      right: 0,
-                      child: IgnorePointer(
-                        child: Center(
-                          child: Container(
-                            width: 110,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              color: Colors.black,
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                Container(
-                                  margin: const EdgeInsets.only(right: 12),
-                                  width: 9,
-                                  height: 9,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFF1E293B),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                              ],
+                    // Status bar: 9:41 + icons chuẩn DESIGN.md (sb)
+                    Container(
+                      height: 28,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      color: AppTheme.surface2,
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '9:41',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: AppTheme.textSecondary,
                             ),
                           ),
-                        ),
+                          Row(
+                            children: [
+                              Icon(Icons.signal_cellular_alt, size: 13, color: AppTheme.textSecondary),
+                              SizedBox(width: 4),
+                              Icon(Icons.wifi, size: 13, color: AppTheme.textSecondary),
+                              SizedBox(width: 4),
+                              Icon(Icons.battery_full, size: 14, color: AppTheme.textSecondary),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
 
-                    // Thanh gạt Home bar phía dưới
-                    Positioned(
-                      bottom: 6,
-                      left: 0,
-                      right: 0,
-                      child: IgnorePointer(
-                        child: Center(
-                          child: Container(
-                            width: 130,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.4),
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                          ),
-                        ),
-                      ),
+                    // Màn hình ứng dụng
+                    Expanded(
+                      child: child,
                     ),
                   ],
                 ),

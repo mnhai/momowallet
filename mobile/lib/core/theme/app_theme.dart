@@ -1,67 +1,131 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const Color primaryColor = Color(0xFF1E56A0);
-  static const Color secondaryColor = Color(0xFF163172);
-  static const Color backgroundColor = Color(0xFFF6F6F6);
-  static const Color surfaceColor = Colors.white;
-  static const Color errorColor = Color(0xFFD32F2F);
-  static const Color successColor = Color(0xFF388E3C);
+  // Surface tokens from DESIGN.md
+  static const Color surface0 = Color(0xFFF9F9F7); // Canvas nền ngoài
+  static const Color surface1 = Color(0xFFFCFCFB); // Nền vùng trình bày / card
+  static const Color surface2 = Color(0xFFFFFFFF); // Nền màn hình / card trắng
+
+  // Text tokens
+  static const Color textPrimary = Color(0xFF0B0B0B); // Văn bản chính
+  static const Color textSecondary = Color(0xFF52514E); // Văn bản phụ
+  static const Color textMuted = Color(0xFF898781); // Gợi ý / nhãn phụ
+
+  // Accent tokens
+  static const Color fillAccent = Color(0xFF2A78D6); // Nền accent / CTA chính
+  static const Color onAccent = Color(0xFFFFFFFF); // Văn bản trên accent
+  static const Color textAccent = Color(0xFF184F95); // Văn bản accent
+  static const Color bgAccent = Color(0xFFCDE2FB); // Nền accent nhạt / badge
+
+  // Border tokens
+  static const Color borderStrong = Color(0x330B0B0B); // Viền rõ (~20% alpha)
+  static const Color border = Color(0x1A0B0B0B); // Viền mỏng (~10% alpha)
+
+  // Statuses
+  static const Color bgSuccess = Color(0xFFCAEAC7);
+  static const Color textSuccess = Color(0xFF006300);
+  static const Color bgWarning = Color(0xFFF9DCA4);
+  static const Color textWarning = Color(0xFF734500);
+  static const Color bgDanger = Color(0xFFFAD6D6);
+  static const Color textDanger = Color(0xFF8E2626);
+
+  // Backward compatibility alias
+  static const Color primaryColor = fillAccent;
+  static const Color secondaryColor = textAccent;
+  static const Color backgroundColor = surface1;
+  static const Color surfaceColor = surface2;
+  static const Color errorColor = textDanger;
+  static const Color successColor = textSuccess;
 
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: primaryColor,
-        primary: primaryColor,
-        secondary: secondaryColor,
-        background: backgroundColor,
-        surface: surfaceColor,
-        error: errorColor,
+      scaffoldBackgroundColor: surface2,
+      fontFamily: 'Roboto',
+      colorScheme: const ColorScheme(
+        brightness: Brightness.light,
+        primary: fillAccent,
+        onPrimary: onAccent,
+        secondary: textAccent,
+        onSecondary: onAccent,
+        error: textDanger,
+        onError: onAccent,
+        surface: surface2,
+        onSurface: textPrimary,
       ),
-      scaffoldBackgroundColor: backgroundColor,
       appBarTheme: const AppBarTheme(
-        backgroundColor: primaryColor,
-        foregroundColor: Colors.white,
+        backgroundColor: surface2,
+        foregroundColor: textPrimary,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: true,
+        titleTextStyle: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: textPrimary,
+        ),
+        iconTheme: IconThemeData(
+          color: textSecondary,
+          size: 18,
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: primaryColor,
-          foregroundColor: Colors.white,
-          minimumSize: const Size(double.infinity, 50),
+          backgroundColor: fillAccent,
+          foregroundColor: onAccent,
+          elevation: 0,
+          minimumSize: const Size(double.infinity, 42),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(8),
           ),
           textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: textPrimary,
+          minimumSize: const Size(double.infinity, 40),
+          side: const BorderSide(color: borderStrong, width: 0.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w400,
           ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: surfaceColor,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        filled: false,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        hintStyle: const TextStyle(color: textMuted, fontSize: 12),
+        labelStyle: const TextStyle(color: textSecondary, fontSize: 12),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: borderStrong, width: 0.5),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: borderStrong, width: 0.5),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: primaryColor, width: 1.5),
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: fillAccent, width: 1.0),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: errorColor),
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: textDanger, width: 0.8),
         ),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: border,
+        thickness: 0.5,
+        space: 1,
       ),
     );
   }
 }
-
