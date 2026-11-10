@@ -96,26 +96,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
         user: tokens.user,
       );
       return true;
-    } on AppException catch (e) {
-      if (e.code == 'LOGIN_TEMP_LOCKED') {
+    } catch (e) {
+      final appEx = AppException.from(e);
+      if (appEx.code == 'LOGIN_TEMP_LOCKED') {
         state = state.copyWith(
           status: AuthStatus.locked,
-          errorMessage: e.message,
-          errorCode: e.code,
+          errorMessage: appEx.message,
+          errorCode: appEx.code,
         );
       } else {
         state = state.copyWith(
           status: AuthStatus.unauthenticated,
-          errorMessage: e.message,
-          errorCode: e.code,
+          errorMessage: appEx.message,
+          errorCode: appEx.code,
         );
       }
-      return false;
-    } catch (e) {
-      state = state.copyWith(
-        status: AuthStatus.unauthenticated,
-        errorMessage: 'Lỗi kết nối máy chủ, vui lòng thử lại',
-      );
       return false;
     }
   }
@@ -136,17 +131,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       state = state.copyWith(status: AuthStatus.unauthenticated);
       return res;
-    } on AppException catch (e) {
-      state = state.copyWith(
-        status: AuthStatus.unauthenticated,
-        errorMessage: e.message,
-        errorCode: e.code,
-      );
-      return null;
     } catch (e) {
+      final appEx = AppException.from(e);
       state = state.copyWith(
         status: AuthStatus.unauthenticated,
-        errorMessage: 'Không thể khởi tạo đăng ký, vui lòng thử lại',
+        errorMessage: appEx.message,
+        errorCode: appEx.code,
       );
       return null;
     }
@@ -178,17 +168,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
         user: tokens.user,
       );
       return true;
-    } on AppException catch (e) {
-      state = state.copyWith(
-        status: AuthStatus.unauthenticated,
-        errorMessage: e.message,
-        errorCode: e.code,
-      );
-      return false;
     } catch (e) {
+      final appEx = AppException.from(e);
       state = state.copyWith(
         status: AuthStatus.unauthenticated,
-        errorMessage: 'Hoàn tất đăng ký không thành công',
+        errorMessage: appEx.message,
+        errorCode: appEx.code,
       );
       return false;
     }
