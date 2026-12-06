@@ -8,6 +8,7 @@ import com.wallet.modules.expense.dto.ExpenseStatsResponse;
 import com.wallet.modules.wallet.Transaction;
 import com.wallet.modules.wallet.TransactionRepository;
 import com.wallet.modules.wallet.TransactionStatus;
+import com.wallet.modules.wallet.TransactionType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -81,13 +82,32 @@ public class ExpenseStatsService {
         }
 
         for (Transaction txn : transactions) {
-            String typeStr = txn.getType().name();
+            TransactionType type = txn.getType();
+            String typeStr = type.name();
             TxnTypeConfig cfg = typeConfigMap.get(typeStr);
             long amount = txn.getAmount() != null ? txn.getAmount() : 0L;
             LocalDate txnDate = txn.getCreatedAt().atZoneSameInstant(VN_ZONE).toLocalDate();
 
-            // Check Expense (Initiator)
-            if (userId.equals(txn.getInitiatorUserId()) && cfg != null && Boolean.TRUE.equals(cfg.getCountsAsExpenseForInitiator())) {
+            boolean isInitiator = userId.equals(txn.getInitiatorUserId());
+            boolean isCounterparty = userId.equals(txn.getCounterpartyUserId());
+
+            boolean isExpense = isInitiator && (
+                    (cfg != null && Boolean.TRUE.equals(cfg.getCountsAsExpenseForInitiator()))
+                            || type == TransactionType.WITHDRAW
+                            || type == TransactionType.BNPL_PAYMENT
+                            || type == TransactionType.BNPL_REPAYMENT
+                            || type == TransactionType.FUND_TOPUP
+            );
+
+            boolean isIncome = (isCounterparty && cfg != null && Boolean.TRUE.equals(cfg.getCountsAsIncomeForCounterparty()))
+                    || (isInitiator && (
+                            type == TransactionType.TOPUP
+                                    || type == TransactionType.TAILOC_INTEREST
+                                    || type == TransactionType.FUND_WITHDRAW
+                    ));
+
+            // Check Expense
+            if (isExpense) {
                 totalExpense += amount;
                 if (dailyMap.containsKey(txnDate)) {
                     dailyMap.get(txnDate).expense += amount;
@@ -108,8 +128,8 @@ public class ExpenseStatsService {
                 acc.count++;
             }
 
-            // Check Income (Counterparty)
-            if (userId.equals(txn.getCounterpartyUserId()) && cfg != null && Boolean.TRUE.equals(cfg.getCountsAsIncomeForCounterparty())) {
+            // Check Income
+            if (isIncome) {
                 totalIncome += amount;
                 if (dailyMap.containsKey(txnDate)) {
                     dailyMap.get(txnDate).income += amount;

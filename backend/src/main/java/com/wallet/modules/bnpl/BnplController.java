@@ -52,24 +52,6 @@ public class BnplController {
         return ResponseEntity.ok(ApiResponse.ok(response));
     }
 
-    @GetMapping("/services")
-    public ResponseEntity<ApiResponse<List<PaymentServiceResponse>>> getServices() {
-        List<PaymentServiceResponse> list = bnplService.getServices();
-        return ResponseEntity.ok(ApiResponse.ok(list));
-    }
-
-    @PostMapping("/pay")
-    public ResponseEntity<ApiResponse<BnplDebtResponse>> payService(
-            @RequestHeader(value = "X-Auth-Token", required = false) String authToken,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKeyHeader,
-            @RequestHeader(value = "X-Idempotency-Key", required = false) String xIdempotencyKeyHeader,
-            @Valid @RequestBody BnplPayServiceRequest request) {
-        UUID userId = getCurrentUserId();
-        String idempotencyKey = resolveIdempotencyKey(idempotencyKeyHeader, xIdempotencyKeyHeader);
-        BnplDebtResponse response = bnplService.payService(userId, request, authToken, idempotencyKey);
-        return ResponseEntity.ok(ApiResponse.ok(response));
-    }
-
     @GetMapping("/debts")
     public ResponseEntity<ApiResponse<List<BnplDebtResponse>>> getDebts() {
         UUID userId = getCurrentUserId();

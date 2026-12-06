@@ -31,7 +31,6 @@ public class BnplService {
     public static final UUID SYS_BNPL_ACCOUNT_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
 
     private final BnplProfileRepository bnplProfileRepository;
-    private final PaymentServiceRepository paymentServiceRepository;
     private final BnplDebtRepository bnplDebtRepository;
     private final BnplRepaymentQuoteRepository bnplRepaymentQuoteRepository;
     private final BnplRepaymentRepository bnplRepaymentRepository;
@@ -48,7 +47,6 @@ public class BnplService {
     private final ObjectMapper objectMapper;
 
     public BnplService(BnplProfileRepository bnplProfileRepository,
-                       PaymentServiceRepository paymentServiceRepository,
                        BnplDebtRepository bnplDebtRepository,
                        BnplRepaymentQuoteRepository bnplRepaymentQuoteRepository,
                        BnplRepaymentRepository bnplRepaymentRepository,
@@ -64,7 +62,6 @@ public class BnplService {
                        OutboxPublisher outboxPublisher,
                        ObjectMapper objectMapper) {
         this.bnplProfileRepository = bnplProfileRepository;
-        this.paymentServiceRepository = paymentServiceRepository;
         this.bnplDebtRepository = bnplDebtRepository;
         this.bnplRepaymentQuoteRepository = bnplRepaymentQuoteRepository;
         this.bnplRepaymentRepository = bnplRepaymentRepository;
@@ -123,122 +120,6 @@ public class BnplService {
         BnplProfile profile = bnplProfileRepository.findByUserId(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.BNPL_PROFILE_NOT_FOUND, "Không tìm thấy hồ sơ Ví trả sau"));
         return toProfileResponse(profile);
-    }
-
-    @Transactional(readOnly = true)
-    public List<PaymentServiceResponse> getServices() {
-        return paymentServiceRepository.findByIsActiveTrueAndBnplSupportedTrue()
-                .stream()
-                .map(this::toServiceResponse)
-                .toList();
-    }
-
-    @Transactional
-    public BnplDebtResponse payService(UUID userId, BnplPayServiceRequest req, String authToken, String idempotencyKey) {
-        String requestHash = IdempotencyService.computeHash(userId + ":BNPL_PAY:" + req.serviceCode() + ":" + req.amount());
-
-        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
-            Optional<IdempotencyRecord> cached = idempotencyService.claim(idempotencyKey, userId, requestHash, 3600);
-            if (cached.isPresent() && cached.get().getResponseBody() != null) {
-                try {
-                    return objectMapper.readValue(cached.get().getResponseBody(), BnplDebtResponse.class);
-                } catch (JsonProcessingException e) {
-                    throw new RuntimeException("Could not deserialize cached response", e);
-                }
-            }
-        }
-
-        if (authToken != null && !authToken.isBlank()) {
-            stepUpService.consumeAuthToken(authToken, "BNPL_PAYMENT", userId.toString(), null);
-        }
-
-        if (req.amount() == null || req.amount() <= 0) {
-            throw new AppException(ErrorCode.AMOUNT_INVALID, "Số tiền thanh toán phải lớn hơn 0");
-        }
-
-        PaymentService service = paymentServiceRepository.findByCode(req.serviceCode())
-                .orElseThrow(() -> new AppException(ErrorCode.BNPL_SERVICE_UNSUPPORTED, "Dịch vụ không tồn tại"));
-
-        if (!service.isActive() || !service.isBnplSupported()) {
-            throw new AppException(ErrorCode.BNPL_SERVICE_UNSUPPORTED, "Dịch vụ không hỗ trợ thanh toán qua Ví trả sau");
-        }
-
-        BnplProfile profile = bnplProfileRepository.findByUserIdForUpdate(userId)
-                .orElseThrow(() -> new AppException(ErrorCode.BNPL_PROFILE_NOT_FOUND, "Không tìm thấy hồ sơ Ví trả sau"));
-
-        if (profile.getStatus() == BnplProfileStatus.RESTRICTED) {
-            throw new AppException(ErrorCode.BNPL_RESTRICTED_OVERDUE, "Ví trả sau bị tạm khóa do có khoản nợ quá hạn");
-        }
-        if (profile.getStatus() != BnplProfileStatus.ACTIVE) {
-            throw new AppException(ErrorCode.BNPL_NOT_ACTIVE, "Ví trả sau không ở trạng thái hoạt động");
-        }
-
-        if (req.amount() > profile.getAvailableLimit()) {
-            throw new AppException(ErrorCode.BNPL_LIMIT_INSUFFICIENT, "Hạn mức khả dụng Ví trả sau không đủ để thanh toán");
-        }
-
-        // Deduct available limit
-        profile.setAvailableLimit(profile.getAvailableLimit() - req.amount());
-        bnplProfileRepository.save(profile);
-
-        // Double-entry ledger: SYS_BNPL (-amount) [DEBIT], SYS_CASH (+amount) [CREDIT], sum(delta) == 0
-        String txnCode = "BNPL" + System.currentTimeMillis() + String.format("%04d", ThreadLocalRandom.current().nextInt(10000));
-        Transaction txn = Transaction.builder()
-                .id(UUID.randomUUID())
-                .code(txnCode)
-                .type(TransactionType.BNPL_PAYMENT)
-                .status(TransactionStatus.SUCCESS)
-                .amount(req.amount())
-                .fee(0L)
-                .initiatorUserId(userId)
-                .counterpartyUserId(null)
-                .note("Thanh toán dịch vụ " + service.getName() + " qua Ví trả sau")
-                .idempotencyKey(idempotencyKey)
-                .requestHash(requestHash)
-                .completedAt(OffsetDateTime.now())
-                .build();
-        txn = transactionRepository.save(txn);
-
-        List<PostEntry> entries = List.of(
-                new PostEntry(SYS_BNPL_ACCOUNT_ID, LedgerDirection.DEBIT, req.amount(), -req.amount()),
-                new PostEntry(SYS_CASH_ACCOUNT_ID, LedgerDirection.CREDIT, req.amount(), req.amount())
-        );
-        ledgerService.executePosting(txn, entries);
-
-        // Calculate due date (10th of next month)
-        LocalDate today = LocalDate.now();
-        LocalDate dueDate = today.plusMonths(1).withDayOfMonth(Math.min(profile.getDueDay(), today.plusMonths(1).lengthOfMonth()));
-        String billingCycle = String.format("%d-%02d", today.getYear(), today.getMonthValue());
-
-        BnplDebt debt = BnplDebt.builder()
-                .profileId(profile.getId())
-                .userId(userId)
-                .originalAmount(req.amount())
-                .remainingAmount(req.amount())
-                .feeAmount(0L)
-                .feePaid(0L)
-                .transactionId(txn.getId())
-                .serviceCode(service.getCode())
-                .billingCycle(billingCycle)
-                .dueDate(dueDate)
-                .status(BnplDebtStatus.ACTIVE)
-                .isOverdue(false)
-                .build();
-        debt = bnplDebtRepository.save(debt);
-
-        outboxPublisher.publish("BNPL_PAYMENT_COMPLETED", "BNPL_DEBT", debt.getId().toString(), debt);
-
-        BnplDebtResponse response = toDebtResponse(debt);
-
-        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
-            try {
-                idempotencyService.complete(idempotencyKey, userId, 200, objectMapper.writeValueAsString(response));
-            } catch (JsonProcessingException e) {
-                // non-fatal
-            }
-        }
-
-        return response;
     }
 
     @Transactional(readOnly = true)
@@ -337,6 +218,10 @@ public class BnplService {
 
     @Transactional
     public BnplRepaymentResponse executeRepayment(UUID userId, BnplRepaymentRequest req, String authToken, String idempotencyKey) {
+        if (authToken != null && !authToken.isBlank()) {
+            stepUpService.consumeAuthToken(authToken, "BNPL_REPAYMENT", userId.toString(), null);
+        }
+
         BnplRepaymentQuote quote = bnplRepaymentQuoteRepository.findByIdAndUserId(req.quoteId(), userId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy báo giá trả nợ"));
 
@@ -619,18 +504,6 @@ public class BnplService {
                 .termsVersion(profile.getTermsVersion())
                 .termsAcceptedAt(profile.getTermsAcceptedAt())
                 .restrictedSince(profile.getRestrictedSince())
-                .build();
-    }
-
-    private PaymentServiceResponse toServiceResponse(PaymentService s) {
-        return PaymentServiceResponse.builder()
-                .id(s.getId())
-                .code(s.getCode())
-                .name(s.getName())
-                .category(s.getCategory())
-                .icon(s.getIcon())
-                .isActive(s.isActive())
-                .bnplSupported(s.isBnplSupported())
                 .build();
     }
 

@@ -11,9 +11,14 @@ public record TransferRequest(
         @NotNull String recipientPhone,
         @NotNull @Positive Long amount,
         String note,
-        UUID categoryId
+        UUID categoryId,
+        String fundingSource
 ) {
     public TransferRequest(String recipientPhone, Long amount, String note) {
-        this(recipientPhone, amount, note, null);
+        this(recipientPhone, amount, note, null, null);
+    }
+
+    public TransferRequest(String recipientPhone, Long amount, String note, UUID categoryId) {
+        this(recipientPhone, amount, note, categoryId, null);
     }
 }

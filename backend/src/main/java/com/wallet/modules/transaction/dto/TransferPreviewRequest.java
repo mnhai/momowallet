@@ -7,5 +7,10 @@ import lombok.Builder;
 @Builder
 public record TransferPreviewRequest(
         @NotNull String recipientPhone,
-        @NotNull @Positive Long amount
-) {}
+        @NotNull @Positive Long amount,
+        String fundingSource
+) {
+    public TransferPreviewRequest(String recipientPhone, Long amount) {
+        this(recipientPhone, amount, null);
+    }
+}

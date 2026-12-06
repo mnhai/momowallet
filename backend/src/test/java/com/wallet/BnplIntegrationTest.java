@@ -3,8 +3,10 @@ package com.wallet;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wallet.common.exception.ErrorCode;
 import com.wallet.modules.auth.JwtTokenProvider;
+import com.wallet.modules.auth.StepUpService;
 import com.wallet.modules.bnpl.*;
 import com.wallet.modules.bnpl.dto.*;
+import com.wallet.modules.transaction.dto.TransferRequest;
 import com.wallet.modules.user.User;
 import com.wallet.modules.user.UserRepository;
 import com.wallet.modules.wallet.*;
@@ -53,7 +55,7 @@ public class BnplIntegrationTest {
     private BnplProfileRepository bnplProfileRepository;
 
     @Autowired
-    private PaymentServiceRepository paymentServiceRepository;
+    private StepUpService stepUpService;
 
     @Autowired
     private BnplDebtRepository bnplDebtRepository;
@@ -178,10 +180,14 @@ public class BnplIntegrationTest {
                 .andExpect(jsonPath("$.error.code", is(ErrorCode.BNPL_ALREADY_REGISTERED.name())));
     }
 
+    private String createVerifiedTransferAuthToken(UUID userId) {
+        var challenge = stepUpService.createChallenge(userId, "TRANSFER", userId.toString(), "TRANSFER", "PIN", null, null);
+        return stepUpService.verifyChallenge(challenge.getId(), "PIN", "123456", null);
+    }
+
     @Test
-    @DisplayName("4. Thanh toán dịch vụ thành công, giảm hạn mức, tạo khoản nợ, ledger cân bằng")
-    void testPayService_Success_DeductsLimitAndCreatesDebt() throws Exception {
-        // Register first
+    @DisplayName("4. Chuyển khoản ví nội bộ bằng BNPL thành công, giảm hạn mức, tạo khoản nợ, ledger cân bằng")
+    void testTransferWithBnpl_Success_DeductsLimitCreatesDebtAndBalancesLedger() throws Exception {
         bnplProfileRepository.save(BnplProfile.builder()
                 .userId(verifiedUser.getId())
                 .creditLimit(2000000L)
@@ -191,47 +197,58 @@ public class BnplIntegrationTest {
                 .dueDay(10)
                 .build());
 
+        Account senderWalletBefore = walletService.getMainWallet(verifiedUser.getId());
+        Account receiverWalletBefore = walletService.getMainWallet(unverifiedUser.getId());
         Account sysBnplBefore = accountRepository.findById(BnplService.SYS_BNPL_ACCOUNT_ID).orElseThrow();
-        Account sysCashBefore = accountRepository.findById(BnplService.SYS_CASH_ACCOUNT_ID).orElseThrow();
 
-        BnplPayServiceRequest req = new BnplPayServiceRequest("PHONE_TOPUP", 500000L, null);
+        String authToken = createVerifiedTransferAuthToken(verifiedUser.getId());
+        TransferRequest req = new TransferRequest(unverifiedUser.getPhone(), 500000L, "Chuyển tiền BNPL", null, "BNPL");
 
-        mockMvc.perform(post("/bnpl/pay")
+        mockMvc.perform(post("/transfers")
                         .header("Authorization", "Bearer " + verifiedJwt)
+                        .header("X-Auth-Token", authToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
-                .andExpect(jsonPath("$.data.originalAmount", is(500000)))
-                .andExpect(jsonPath("$.data.remainingAmount", is(500000)))
-                .andExpect(jsonPath("$.data.serviceCode", is("PHONE_TOPUP")))
-                .andExpect(jsonPath("$.data.status", is("ACTIVE")));
+                .andExpect(jsonPath("$.data.amount", is(500000)))
+                .andExpect(jsonPath("$.data.status", is("SUCCESS")));
 
-        // Check profile available limit deducted
         BnplProfile profile = bnplProfileRepository.findByUserId(verifiedUser.getId()).orElseThrow();
         assertEquals(1500000L, profile.getAvailableLimit());
 
-        // Check ledger balance: SYS_BNPL decreased 500k, SYS_CASH increased 500k
+        List<BnplDebt> debts = bnplDebtRepository.findByUserIdOrderByDueDateAsc(verifiedUser.getId());
+        assertEquals(1, debts.size());
+        assertEquals("INTERNAL_TRANSFER", debts.get(0).getServiceCode());
+        assertEquals(500000L, debts.get(0).getRemainingAmount());
+        assertEquals(BnplDebtStatus.ACTIVE, debts.get(0).getStatus());
+
+        Account senderWalletAfter = walletService.getMainWallet(verifiedUser.getId());
+        Account receiverWalletAfter = walletService.getMainWallet(unverifiedUser.getId());
         Account sysBnplAfter = accountRepository.findById(BnplService.SYS_BNPL_ACCOUNT_ID).orElseThrow();
-        Account sysCashAfter = accountRepository.findById(BnplService.SYS_CASH_ACCOUNT_ID).orElseThrow();
+        assertEquals(0L, senderWalletAfter.getBalance() - senderWalletBefore.getBalance());
+        assertEquals(500000L, receiverWalletAfter.getBalance() - receiverWalletBefore.getBalance());
         assertEquals(-500000L, sysBnplAfter.getBalance() - sysBnplBefore.getBalance());
-        assertEquals(500000L, sysCashAfter.getBalance() - sysCashBefore.getBalance());
     }
 
     @Test
-    @DisplayName("5. Thanh toán vượt quá hạn mức khả dụng -> 422 BNPL_LIMIT_INSUFFICIENT")
-    void testPayService_InsufficientLimit_Fails() throws Exception {
+    @DisplayName("5. Chuyển khoản bằng BNPL vượt quá hạn mức khả dụng -> 422 BNPL_LIMIT_INSUFFICIENT")
+    void testTransferWithBnpl_InsufficientLimit_Fails() throws Exception {
         bnplProfileRepository.save(BnplProfile.builder()
                 .userId(verifiedUser.getId())
                 .creditLimit(2000000L)
                 .availableLimit(2000000L)
                 .status(BnplProfileStatus.ACTIVE)
+                .billingDay(1)
+                .dueDay(10)
                 .build());
 
-        BnplPayServiceRequest req = new BnplPayServiceRequest("PHONE_TOPUP", 2500000L, null);
+        String authToken = createVerifiedTransferAuthToken(verifiedUser.getId());
+        TransferRequest req = new TransferRequest(unverifiedUser.getPhone(), 2500000L, "Quá hạn mức", null, "BNPL");
 
-        mockMvc.perform(post("/bnpl/pay")
+        mockMvc.perform(post("/transfers")
                         .header("Authorization", "Bearer " + verifiedJwt)
+                        .header("X-Auth-Token", authToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isUnprocessableEntity())
