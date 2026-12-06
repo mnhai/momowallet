@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
+import '../../core/utils/app_formatter.dart';
 import '../../models/bank_link.dart';
 import '../../models/transaction.dart';
 import '../../providers/auth_provider.dart';
@@ -11,6 +11,7 @@ import '../../providers/bank_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../providers/wallet_provider.dart';
 import '../../repositories/challenge_repository.dart';
+import '../../widgets/currency_input_field.dart';
 import '../../widgets/mockup_widgets.dart';
 import '../../widgets/pin_verification_dialog.dart';
 import '../bank/link_bank_screen.dart';
@@ -47,24 +48,11 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
     super.dispose();
   }
 
-  String _formatCurrency(int amount) {
-    final formatter = NumberFormat('#,###', 'vi_VN');
-    return '${formatter.format(amount)} đ';
-  }
+  String _formatCurrency(int amount) => AppFormatter.vnd(amount);
 
-  String _formatNumber(int amount) {
-    return NumberFormat('#,###', 'vi_VN').format(amount);
-  }
+  String _formatNumber(int amount) => AppFormatter.number(amount);
 
-  int get _parsedAmount {
-    final clean = _amountController.text
-        .trim()
-        .replaceAll('.', '')
-        .replaceAll(',', '')
-        .replaceAll('đ', '')
-        .trim();
-    return int.tryParse(clean) ?? 0;
-  }
+  int get _parsedAmount => parseVndAmount(_amountController.text);
 
   BankLinkModel? _resolveSelectedLink(List<BankLinkModel> links) {
     if (_selectedBankLinkId == null) return null;
@@ -109,67 +97,70 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
 
     return showModalBottomSheet<bool>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: AppTheme.surface0,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Xác nhận rút tiền',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.textPrimary,
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 20 + MediaQuery.of(ctx).padding.bottom),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Xác nhận rút tiền',
+                style: TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textPrimary,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            MockupCard(
-              padding: const EdgeInsets.all(12),
-              child: Column(
+              const SizedBox(height: 12),
+              MockupCard(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  children: [
+                    mockupKeyValue('Ngân hàng nhận', bankName),
+                    const SizedBox(height: 8),
+                    mockupKeyValue('Số tài khoản', bankLink.accountNumberMasked),
+                    const SizedBox(height: 8),
+                    mockupKeyValue('Số tiền rút', _formatCurrency(amount)),
+                    const SizedBox(height: 8),
+                    mockupKeyValue('Phí rút tiền', '0đ'),
+                    const Divider(height: 16, color: AppTheme.border),
+                    mockupKeyValue('Số dư sau khi rút', _formatCurrency(balanceAfter)),
+                    const SizedBox(height: 8),
+                    mockupKeyValue(
+                      'Thực nhận',
+                      _formatCurrency(amount),
+                      isEmphasized: true,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
                 children: [
-                  mockupKeyValue('Ngân hàng nhận', bankName),
-                  const SizedBox(height: 8),
-                  mockupKeyValue('Số tài khoản', bankLink.accountNumberMasked),
-                  const SizedBox(height: 8),
-                  mockupKeyValue('Số tiền rút', _formatCurrency(amount)),
-                  const SizedBox(height: 8),
-                  mockupKeyValue('Phí rút tiền', '0 đ'),
-                  const Divider(height: 16, color: AppTheme.border),
-                  mockupKeyValue('Số dư sau khi rút', _formatCurrency(balanceAfter)),
-                  const SizedBox(height: 8),
-                  mockupKeyValue(
-                    'Thực nhận',
-                    _formatCurrency(amount),
-                    isEmphasized: true,
+                  Expanded(
+                    child: MockupSecondaryButton(
+                      label: 'Hủy',
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: MockupPrimaryButton(
+                      label: 'Xác thực PIN',
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                    ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: MockupSecondaryButton(
-                    label: 'Hủy',
-                    onPressed: () => Navigator.of(ctx).pop(false),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: MockupPrimaryButton(
-                    label: 'Xác thực PIN',
-                    onPressed: () => Navigator.of(ctx).pop(true),
-                  ),
-                ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -177,18 +168,14 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
 
   Future<void> _handleWithdraw(BankLinkModel? selectedBankLink, int availableBalance) async {
     if (selectedBankLink == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng chọn ngân hàng nhận tiền trước')),
-      );
+      AppFeedback.showError(context, 'Vui lòng chọn ngân hàng nhận tiền trước');
       return;
     }
 
     final amount = _parsedAmount;
     final err = _amountError(amount, availableBalance);
     if (amount <= 0 || err != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err ?? 'Vui lòng nhập số tiền rút hợp lệ')),
-      );
+      AppFeedback.showError(context, err ?? 'Vui lòng nhập số tiền rút hợp lệ');
       return;
     }
 
@@ -253,11 +240,9 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Lỗi rút tiền: ${e.toString().replaceAll('Exception:', '').trim()}'),
-          backgroundColor: AppTheme.textDanger,
-        ),
+      AppFeedback.showError(
+        context,
+        'Lỗi rút tiền: ${e.toString().replaceAll('Exception:', '').trim()}',
       );
     }
   }
@@ -281,7 +266,6 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
       appBar: MockupHeader(
         title: 'Rút tiền về ngân hàng',
         onBack: () => Navigator.of(context).pop(),
-        rightAction: const MockupDotsAction(),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -442,55 +426,19 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
                   'Vui lòng chọn tài khoản ngân hàng nhận tiền ở Bước 1 trước khi nhập số tiền.',
                 )
               else ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surface0,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: amtError != null ? AppTheme.textDanger : AppTheme.borderStrong,
-                      width: 0.5,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _amountController,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.textPrimary,
-                          ),
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
-                            border: InputBorder.none,
-                            hintText: 'Tối thiểu 10.000',
-                            hintStyle: TextStyle(fontSize: 13, color: AppTheme.textMuted),
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                      ),
-                      const Text(
-                        'đ',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: AppTheme.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
+                CurrencyInputField(
+                  controller: _amountController,
+                  hasError: amtError != null,
+                  hintText: 'Tối thiểu 10.000',
+                  fontSize: 15,
+                  onChanged: (_) => setState(() {}),
                 ),
                 if (amtError != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4, left: 2),
                     child: Text(
                       amtError,
-                      style: const TextStyle(fontSize: 10.5, color: AppTheme.textDanger),
+                      style: const TextStyle(fontSize: 12, color: AppTheme.textDanger),
                     ),
                   ),
 
@@ -525,7 +473,7 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 child: Column(
                   children: [
-                    mockupKeyValue('Phí rút tiền', 'Miễn phí (0 đ)'),
+                    mockupKeyValue('Phí rút tiền', 'Miễn phí (0đ)'),
                     const SizedBox(height: 6),
                     mockupKeyValue(
                       'Số dư khả dụng sau rút',

@@ -1,9 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_feedback.dart';
+import '../../../core/utils/app_formatter.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../screens/ekyc/ekyc_intro_screen.dart';
 import '../../../widgets/mockup_widgets.dart';
@@ -35,11 +36,7 @@ class _BnplRegisterScreenState extends ConsumerState<BnplRegisterScreen> {
 
   Future<void> _onRegister() async {
     if (!_agreedToTerms) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          const SnackBar(content: Text('Vui lòng đồng ý điều khoản dịch vụ')),
-        );
+      AppFeedback.showInfo(context, 'Vui lòng đồng ý điều khoản dịch vụ');
       return;
     }
 
@@ -49,27 +46,15 @@ class _BnplRegisterScreenState extends ConsumerState<BnplRegisterScreen> {
     setState(() => _isLoading = false);
 
     if (res != null) {
-      final limitStr = NumberFormat('#,###', 'vi_VN').format(res.creditLimit);
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('Đăng ký Ví trả sau thành công! Hạn mức: ${limitStr}đ'),
-            backgroundColor: AppTheme.textSuccess,
-          ),
-        );
+      AppFeedback.showSuccess(
+        context,
+        'Đăng ký Ví trả sau thành công! Hạn mức: ${AppFormatter.vnd(res.creditLimit)}',
+      );
       Navigator.pop(context);
     } else {
       final actionState = ref.read(bnplActionProvider);
       final errMsg = _extractErrorMessage(actionState.error);
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(errMsg),
-            backgroundColor: AppTheme.textDanger,
-          ),
-        );
+      AppFeedback.showError(context, errMsg);
     }
   }
 
@@ -83,7 +68,6 @@ class _BnplRegisterScreenState extends ConsumerState<BnplRegisterScreen> {
       appBar: MockupHeader(
         title: 'Đăng ký Ví trả sau',
         onBack: () => Navigator.of(context).pop(),
-        rightAction: const MockupDotsAction(),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -107,8 +91,8 @@ class _BnplRegisterScreenState extends ConsumerState<BnplRegisterScreen> {
                     Text(
                       'Hạn mức khởi điểm 2.000.000đ · Dùng khi chuyển khoản ví nội bộ',
                       style: TextStyle(
-                        fontSize: 11.5,
-                        color: Colors.white70,
+                        fontSize: 13,
+                        color: AppTheme.onAccentMuted,
                       ),
                     ),
                   ],
@@ -120,7 +104,7 @@ class _BnplRegisterScreenState extends ConsumerState<BnplRegisterScreen> {
                 title: 'Hạn thanh toán',
                 trailing: Text(
                   'Ngày 10 tháng kế tiếp',
-                  style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                  style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
                 ),
               ),
               const MockupListRow(
@@ -165,7 +149,7 @@ class _BnplRegisterScreenState extends ConsumerState<BnplRegisterScreen> {
                   const Expanded(
                     child: Text(
                       'Tôi đồng ý với điều khoản sử dụng Ví trả sau',
-                      style: TextStyle(fontSize: 12, color: AppTheme.textPrimary),
+                      style: TextStyle(fontSize: 13.5, color: AppTheme.textPrimary),
                     ),
                   ),
                 ],

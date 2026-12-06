@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/errors/app_exception.dart';
+import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../repositories/challenge_repository.dart';
+import '../../widgets/mockup_widgets.dart';
 
 class VerifyOtpScreen extends ConsumerStatefulWidget {
   final String challengeId;
@@ -174,8 +176,10 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Xác thực OTP'),
+      backgroundColor: AppTheme.surface2,
+      appBar: MockupHeader(
+        title: 'Xác thực OTP',
+        onBack: () => Navigator.of(context).pop(),
       ),
       body: SafeArea(
         child: Padding(

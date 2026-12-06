@@ -1,11 +1,14 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_feedback.dart';
+import '../../../core/utils/app_formatter.dart';
+import '../../../widgets/currency_input_field.dart';
 import '../../../widgets/mockup_widgets.dart';
+import '../../../widgets/skeleton_widgets.dart';
 import '../models/spending_limit.dart';
 import '../providers/expense_provider.dart';
 
@@ -17,7 +20,7 @@ class SpendingLimitsScreen extends ConsumerStatefulWidget {
 }
 
 class _SpendingLimitsScreenState extends ConsumerState<SpendingLimitsScreen> {
-  final _amountController = TextEditingController(text: '6000000');
+  final _amountController = TextEditingController(text: '6.000.000');
   String _selectedPeriodType = 'MONTH'; // 'MONTH' or 'WEEK'
   bool _isSaving = false;
 
@@ -152,20 +155,10 @@ class _SpendingLimitsScreenState extends ConsumerState<SpendingLimitsScreen> {
   }
 
   Future<void> _handleSaveLimit({bool acknowledgeBelowSpent = false}) async {
-    final clean = _amountController.text
-        .replaceAll('.', '')
-        .replaceAll(',', '')
-        .replaceAll('đ', '')
-        .trim();
-    final amount = int.tryParse(clean) ?? 0;
+    final amount = parseVndAmount(_amountController.text);
 
     if (amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vui lòng nhập số tiền hạn mức hợp lệ'),
-          backgroundColor: AppTheme.textDanger,
-        ),
-      );
+      AppFeedback.showError(context, 'Vui lòng nhập số tiền hạn mức hợp lệ');
       return;
     }
 
@@ -183,12 +176,7 @@ class _SpendingLimitsScreenState extends ConsumerState<SpendingLimitsScreen> {
           );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Đã lưu hạn mức chi tiêu thành công!'),
-            backgroundColor: AppTheme.textSuccess,
-          ),
-        );
+        AppFeedback.showSuccess(context, 'Đã lưu hạn mức chi tiêu thành công!');
       }
     } catch (e) {
       if (!mounted) return;
@@ -222,32 +210,49 @@ class _SpendingLimitsScreenState extends ConsumerState<SpendingLimitsScreen> {
         return;
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_extractError(e)),
-          backgroundColor: AppTheme.textDanger,
-        ),
-      );
+      AppFeedback.showError(context, _extractError(e));
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
   }
 
   Future<void> _deleteLimit(SpendingLimitModel limit) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surface2,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        title: const Text('Xóa hạn mức chi tiêu', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+        content: Text(
+          'Bạn có chắc chắn muốn xóa hạn mức ${_periodTitle(limit)} (${AppFormatter.vnd(limit.amount)}) không?',
+          style: const TextStyle(fontSize: 13.5, color: AppTheme.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.bgDanger,
+              foregroundColor: AppTheme.textDanger,
+              elevation: 0,
+            ),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
     try {
       await ref.read(spendingLimitsProvider.notifier).deleteLimit(limit.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Đã xóa hạn mức chi tiêu')),
-      );
+      AppFeedback.showSuccess(context, 'Đã xóa hạn mức chi tiêu');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_extractError(e)),
-          backgroundColor: AppTheme.textDanger,
-        ),
-      );
+      AppFeedback.showError(context, _extractError(e));
     }
   }
 
@@ -260,8 +265,11 @@ class _SpendingLimitsScreenState extends ConsumerState<SpendingLimitsScreen> {
       appBar: MockupHeader(
         title: 'Hạn mức chi tiêu',
         onBack: () => Navigator.of(context).pop(),
-        rightAction: MockupDotsAction(
-          onTap: () => ref.read(spendingLimitsProvider.notifier).loadLimits(),
+        rightAction: IconButton(
+          icon: const Icon(Icons.refresh_rounded, size: 21, color: AppTheme.textSecondary),
+          tooltip: 'Làm mới',
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          onPressed: () => ref.read(spendingLimitsProvider.notifier).loadLimits(),
         ),
       ),
       body: SafeArea(
@@ -274,10 +282,7 @@ class _SpendingLimitsScreenState extends ConsumerState<SpendingLimitsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 limitsAsync.when(
-                  loading: () => const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
-                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                  ),
+                  loading: () => const SkeletonCard(height: 86),
                   error: (err, _) => MockupCard(
                     padding: const EdgeInsets.all(12),
                     child: Column(
@@ -349,20 +354,24 @@ class _SpendingLimitsScreenState extends ConsumerState<SpendingLimitsScreen> {
                                       child: Text(
                                         _periodTitle(limit),
                                         style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
                                           color: AppTheme.textPrimary,
                                         ),
                                       ),
                                     ),
                                     MockupStatusPill(text: pillText, type: pillType),
-                                    const SizedBox(width: 6),
-                                    Semantics(
-                                      label: 'Xóa hạn mức',
-                                      button: true,
-                                      child: InkWell(
-                                        onTap: () => _deleteLimit(limit),
-                                        child: const Icon(Icons.delete_outline, size: 16, color: AppTheme.textMuted),
+                                    const SizedBox(width: 4),
+                                    IconButton(
+                                      tooltip: 'Xóa hạn mức',
+                                      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () => _deleteLimit(limit),
+                                      icon: const Icon(
+                                        Icons.delete_outline,
+                                        size: 20,
+                                        color: AppTheme.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -371,13 +380,14 @@ class _SpendingLimitsScreenState extends ConsumerState<SpendingLimitsScreen> {
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Text('Đã chi', style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+                                    const Text('Đã chi', style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary)),
                                     Text(
-                                      '${currencyFormatter.format(limit.spentInPeriod)} / ${currencyFormatter.format(limit.amount)}đ',
+                                      '${AppFormatter.number(limit.spentInPeriod)} / ${AppFormatter.vnd(limit.amount)}',
                                       style: const TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w500,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
                                         color: AppTheme.textPrimary,
+                                        fontFeatures: [FontFeature.tabularFigures()],
                                       ),
                                     ),
                                   ],
@@ -410,7 +420,7 @@ class _SpendingLimitsScreenState extends ConsumerState<SpendingLimitsScreen> {
                     onTap: _pickPeriod,
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                       decoration: BoxDecoration(
                         color: AppTheme.surface2,
                         borderRadius: BorderRadius.circular(8),
@@ -421,9 +431,9 @@ class _SpendingLimitsScreenState extends ConsumerState<SpendingLimitsScreen> {
                         children: [
                           Text(
                             'Kỳ: $_periodDisplayLabel',
-                            style: const TextStyle(fontSize: 12, color: AppTheme.textPrimary),
+                            style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
                           ),
-                          const Icon(Icons.keyboard_arrow_down, size: 18, color: AppTheme.textSecondary),
+                          const Icon(Icons.keyboard_arrow_down, size: 20, color: AppTheme.textSecondary),
                         ],
                       ),
                     ),
@@ -432,41 +442,12 @@ class _SpendingLimitsScreenState extends ConsumerState<SpendingLimitsScreen> {
 
                 const SizedBox(height: 8),
 
-                // Field 2: Số tiền
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surface2,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppTheme.borderStrong, width: 0.5),
-                  ),
-                  child: Row(
-                    children: [
-                      const Text(
-                        'Số tiền: ',
-                        style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                      ),
-                      Expanded(
-                        child: TextField(
-                          controller: _amountController,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                            color: AppTheme.textPrimary,
-                          ),
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
-                            border: InputBorder.none,
-                            hintText: '0',
-                          ),
-                        ),
-                      ),
-                      const Text('đ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                    ],
-                  ),
+                // Field 2: Số tiền (single border + auto vi_VN dot separator)
+                CurrencyInputField(
+                  controller: _amountController,
+                  prefixLabel: 'Số tiền: ',
+                  hintText: '0',
+                  fontSize: 14,
                 ),
 
                 const SizedBox(height: 12),

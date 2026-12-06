@@ -67,9 +67,17 @@ class TransactionModel {
     this.signedAmount,
   });
 
+  static const _mainWalletInflowTypes = {
+    'TOPUP',
+    'TERM_DEPOSIT_SETTLE',
+    'TAILOC_WITHDRAW',
+    'TAILOC_INTEREST',
+    'FUND_WITHDRAW',
+  };
+
   bool get isIncome =>
       direction?.toUpperCase() == 'IN' ||
-      (direction == null && type.toUpperCase() == 'TOPUP');
+      _mainWalletInflowTypes.contains(type.toUpperCase());
 
   factory TransactionModel.fromJson(Map<String, dynamic> json) {
     return TransactionModel(

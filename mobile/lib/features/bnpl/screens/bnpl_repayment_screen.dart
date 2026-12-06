@@ -1,13 +1,15 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_feedback.dart';
+import '../../../core/utils/app_formatter.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/wallet_provider.dart';
 import '../../../repositories/challenge_repository.dart';
+import '../../../widgets/currency_input_field.dart';
 import '../../../widgets/mockup_widgets.dart';
 import '../../../widgets/pin_verification_dialog.dart';
 import '../models/bnpl_quote_model.dart';
@@ -27,7 +29,6 @@ class BnplRepaymentScreen extends ConsumerStatefulWidget {
 
 class _BnplRepaymentScreenState extends ConsumerState<BnplRepaymentScreen> {
   final _amountController = TextEditingController();
-  final NumberFormat _currencyFormatter = NumberFormat('#,###', 'vi_VN');
   final DateFormat _dateFormatter = DateFormat('dd/MM/yyyy');
 
   BnplQuoteModel? _quote;
@@ -146,14 +147,10 @@ class _BnplRepaymentScreenState extends ConsumerState<BnplRepaymentScreen> {
 
     final wallet = ref.read(walletProvider).wallet;
     if (wallet != null && quote.actualAmount > wallet.availableBalance) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Số dư Ví chính không đủ để thanh toán khoản nợ này'),
-            backgroundColor: AppTheme.textDanger,
-          ),
-        );
+      AppFeedback.showError(
+        context,
+        'Số dư Ví chính không đủ để thanh toán khoản nợ này',
+      );
       return;
     }
 
@@ -177,7 +174,7 @@ class _BnplRepaymentScreenState extends ConsumerState<BnplRepaymentScreen> {
         context,
         title: 'Xác thực trả nợ BNPL',
         subtitle:
-            'Nhập mã PIN để thanh toán ${_currencyFormatter.format(quote.actualAmount)} đ từ Ví chính',
+            'Nhập mã PIN để thanh toán ${AppFormatter.vnd(quote.actualAmount)} từ Ví chính',
         onConfirm: (pin) async {
           final res = await challengeRepo.verifyChallenge(
             challengeId: challenge.id,
@@ -222,13 +219,13 @@ class _BnplRepaymentScreenState extends ConsumerState<BnplRepaymentScreen> {
               children: [
                 mockupKeyValue(
                   'Số tiền đã trả',
-                  '${_currencyFormatter.format(repayment.amount)} đ',
+                  AppFormatter.vnd(repayment.amount),
                   isEmphasized: true,
                 ),
                 const SizedBox(height: 8),
                 mockupKeyValue(
                   'Hạn mức khả dụng mới',
-                  '${_currencyFormatter.format(repayment.restoredAvailableLimit)} đ',
+                  AppFormatter.vnd(repayment.restoredAvailableLimit),
                 ),
               ],
             ),
@@ -245,26 +242,12 @@ class _BnplRepaymentScreenState extends ConsumerState<BnplRepaymentScreen> {
         );
       } else {
         final err = ref.read(bnplActionProvider).error;
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(_extractError(err)),
-              backgroundColor: AppTheme.textDanger,
-            ),
-          );
+        AppFeedback.showError(context, _extractError(err));
       }
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(_extractError(e)),
-            backgroundColor: AppTheme.textDanger,
-          ),
-        );
+      AppFeedback.showError(context, _extractError(e));
     }
   }
 
@@ -280,7 +263,6 @@ class _BnplRepaymentScreenState extends ConsumerState<BnplRepaymentScreen> {
       appBar: MockupHeader(
         title: _methodTitle,
         onBack: () => Navigator.of(context).pop(),
-        rightAction: const MockupDotsAction(),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -291,37 +273,9 @@ class _BnplRepaymentScreenState extends ConsumerState<BnplRepaymentScreen> {
               if (widget.initialMethod == 'PARTIAL') ...[
                 const MockupSectionTitle(title: 'Nhập số tiền muốn trả'),
                 const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surface0,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppTheme.borderStrong, width: 0.5),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _amountController,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.textPrimary,
-                          ),
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
-                            border: InputBorder.none,
-                            hintText: 'Tối thiểu 50.000',
-                            hintStyle: TextStyle(fontSize: 13, color: AppTheme.textMuted),
-                          ),
-                        ),
-                      ),
-                      const Text('đ', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                    ],
-                  ),
+                CurrencyInputField(
+                  controller: _amountController,
+                  hintText: 'Tối thiểu 50.000',
                 ),
                 const SizedBox(height: 8),
                 MockupSecondaryButton(
@@ -365,10 +319,10 @@ class _BnplRepaymentScreenState extends ConsumerState<BnplRepaymentScreen> {
                       const SizedBox(height: 6),
                       mockupKeyValue(
                         'Số tiền thanh toán',
-                        '${_currencyFormatter.format(quote.actualAmount)} đ',
+                        AppFormatter.vnd(quote.actualAmount),
                         isEmphasized: true,
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       mockupKeyValue(
                         'Hiệu lực báo giá',
                         DateFormat('HH:mm dd/MM').format(quote.expiresAt.toLocal()),
@@ -399,15 +353,15 @@ class _BnplRepaymentScreenState extends ConsumerState<BnplRepaymentScreen> {
                                     Text(
                                       _serviceLabel(alloc.serviceCode),
                                       style: const TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 13.5,
                                         fontWeight: FontWeight.w500,
                                         color: AppTheme.textPrimary,
                                       ),
                                     ),
                                     Text(
-                                      'Hạn: ${_dateFormatter.format(alloc.dueDate)} · Gốc ${_currencyFormatter.format(alloc.principalPaid)}đ',
+                                      'Hạn: ${_dateFormatter.format(alloc.dueDate)} · Gốc ${AppFormatter.vnd(alloc.principalPaid)}',
                                       style: const TextStyle(
-                                        fontSize: 10.5,
+                                        fontSize: 12,
                                         color: AppTheme.textSecondary,
                                       ),
                                     ),
@@ -415,11 +369,12 @@ class _BnplRepaymentScreenState extends ConsumerState<BnplRepaymentScreen> {
                                 ),
                               ),
                               Text(
-                                '${_currencyFormatter.format(alloc.totalPaid)} đ',
+                                AppFormatter.vnd(alloc.totalPaid),
                                 style: const TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
                                   color: AppTheme.textAccent,
+                                  fontFeatures: [FontFeature.tabularFigures()],
                                 ),
                               ),
                             ],
@@ -427,6 +382,11 @@ class _BnplRepaymentScreenState extends ConsumerState<BnplRepaymentScreen> {
                         );
                       }),
                     ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Thứ tự khấu trừ tự động: phí trễ hạn trước, sau đó gốc của khoản nợ đến hạn sớm nhất.',
+                    style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
                   ),
                 ],
 
@@ -442,12 +402,12 @@ class _BnplRepaymentScreenState extends ConsumerState<BnplRepaymentScreen> {
                     children: [
                       const Text(
                         'Ví chính',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
                       ),
                       Text(
-                        'Khả dụng: ${_currencyFormatter.format(availableWallet)} đ',
+                        'Khả dụng: ${AppFormatter.vnd(availableWallet)}',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w500,
                           color: isInsufficientWallet ? AppTheme.textDanger : AppTheme.textSuccess,
                         ),

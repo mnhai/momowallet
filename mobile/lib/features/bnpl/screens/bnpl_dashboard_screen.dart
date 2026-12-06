@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_formatter.dart';
 import '../../../screens/transaction/transfer_screen.dart';
 import '../../../widgets/mockup_widgets.dart';
+import '../../../widgets/skeleton_widgets.dart';
 import '../models/bnpl_debt_model.dart';
 import '../models/bnpl_profile_model.dart';
 import '../providers/bnpl_provider.dart';
@@ -39,7 +41,6 @@ class BnplDashboardScreen extends ConsumerWidget {
       appBar: MockupHeader(
         title: 'Ví trả sau',
         onBack: () => Navigator.of(context).pop(),
-        rightAction: const MockupDotsAction(),
       ),
       body: SafeArea(
         child: RefreshIndicator(
@@ -51,9 +52,15 @@ class BnplDashboardScreen extends ConsumerWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: profileAsync.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.symmetric(vertical: 48),
-                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              loading: () => const Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SkeletonHeroCard(),
+                  SizedBox(height: 12),
+                  SkeletonCard(height: 110),
+                  SizedBox(height: 10),
+                  SkeletonListCard(itemCount: 2),
+                ],
               ),
               error: (err, _) {
                 if (_isNotFoundError(err)) {
@@ -115,7 +122,7 @@ class BnplDashboardScreen extends ConsumerWidget {
               SizedBox(height: 4),
               Text(
                 'Kích hoạt để nhận hạn mức 2.000.000đ và dùng khi chuyển khoản ví nội bộ.',
-                style: TextStyle(fontSize: 11.5, color: Colors.white70),
+                style: TextStyle(fontSize: 13, color: AppTheme.onAccentMuted),
               ),
             ],
           ),
@@ -176,7 +183,7 @@ class BnplDashboardScreen extends ConsumerWidget {
         warningMessage =
             'Có khoản nợ quá hạn ${diffDays.abs()} ngày (hạn $dueDateStr). Vui lòng thanh toán để mở khóa.';
       } else if (diffDays == 0) {
-        warningMessage = 'Hạn thanh toán hôm nay ($dueDateStr) · cần trả ${currencyFormatter.format(dueDebt)}đ';
+        warningMessage = 'Hạn thanh toán hôm nay ($dueDateStr) · cần trả ${AppFormatter.vnd(dueDebt)}';
       } else {
         warningMessage = 'Hạn gần nhất $dueDateStr · còn $diffDays ngày';
       }
@@ -197,7 +204,7 @@ class BnplDashboardScreen extends ConsumerWidget {
                 children: [
                   const Text(
                     'Hạn mức khả dụng',
-                    style: TextStyle(fontSize: 11, color: Colors.white70),
+                    style: TextStyle(fontSize: 13, color: AppTheme.onAccentMuted),
                   ),
                   MockupStatusPill(
                     text: profile.isRestricted ? 'Tạm khóa quá hạn' : 'Đang hoạt động',
@@ -207,17 +214,18 @@ class BnplDashboardScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                '${currencyFormatter.format(profile.availableLimit)} đ',
+                AppFormatter.vnd(profile.availableLimit),
                 style: const TextStyle(
-                  fontSize: 22,
+                  fontSize: 26,
                   fontWeight: FontWeight.w600,
                   color: AppTheme.onAccent,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
               const SizedBox(height: 2),
               Text(
-                'Tổng hạn mức: ${currencyFormatter.format(profile.creditLimit)} đ',
-                style: const TextStyle(fontSize: 11, color: Colors.white70),
+                'Tổng hạn mức: ${AppFormatter.vnd(profile.creditLimit)}',
+                style: const TextStyle(fontSize: 12, color: AppTheme.onAccentMuted),
               ),
               const SizedBox(height: 10),
               ClipRRect(
@@ -278,15 +286,15 @@ class BnplDashboardScreen extends ConsumerWidget {
             children: [
               mockupKeyValue(
                 'Tổng dư nợ hiện tại',
-                '${currencyFormatter.format(totalDebt)} đ',
+                AppFormatter.vnd(totalDebt),
                 isEmphasized: true,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               mockupKeyValue(
                 'Cần trả kỳ gần nhất',
-                '${currencyFormatter.format(dueDebt)} đ',
+                AppFormatter.vnd(dueDebt),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               mockupKeyValue(
                 'Ngày chốt / Hạn trả',
                 'Ngày ${profile.billingDay} / Ngày ${profile.dueDay}',
@@ -311,7 +319,7 @@ class BnplDashboardScreen extends ConsumerWidget {
             child: Center(
               child: Text(
                 'Bạn không có dư nợ cần thanh toán.',
-                style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                style: TextStyle(fontSize: 13.5, color: AppTheme.textSecondary),
               ),
             ),
           )
@@ -319,7 +327,7 @@ class BnplDashboardScreen extends ConsumerWidget {
           _buildRepayOptionCard(
             title: 'Trả khoản đến hạn',
             subtitle: 'Thanh toán kỳ gần nhất / quá hạn',
-            amountText: '${currencyFormatter.format(dueDebt)} đ',
+            amountText: AppFormatter.vnd(dueDebt),
             onTap: () {
               Navigator.push(
                 context,
@@ -333,7 +341,7 @@ class BnplDashboardScreen extends ConsumerWidget {
           _buildRepayOptionCard(
             title: 'Tất toán toàn bộ',
             subtitle: 'Trả hết dư nợ và khôi phục 100% hạn mức',
-            amountText: '${currencyFormatter.format(totalDebt)} đ',
+            amountText: AppFormatter.vnd(totalDebt),
             onTap: () {
               Navigator.push(
                 context,
@@ -388,15 +396,15 @@ class BnplDashboardScreen extends ConsumerWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: AppTheme.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   subtitle,
-                  style: const TextStyle(fontSize: 10.5, color: AppTheme.textSecondary),
+                  style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                 ),
               ],
             ),
@@ -405,9 +413,10 @@ class BnplDashboardScreen extends ConsumerWidget {
           Text(
             amountText,
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 13.5,
               fontWeight: FontWeight.w600,
               color: AppTheme.textAccent,
+              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(width: 4),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_feedback.dart';
 import '../../../widgets/mockup_widgets.dart';
 import '../providers/group_fund_provider.dart';
 
@@ -73,9 +74,7 @@ class _CreateGroupFundScreenState extends ConsumerState<CreateGroupFundScreen> {
   Future<void> _submit() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng nhập tên nhóm')),
-      );
+      AppFeedback.showError(context, 'Vui lòng nhập tên nhóm');
       return;
     }
 
@@ -97,17 +96,13 @@ class _CreateGroupFundScreenState extends ConsumerState<CreateGroupFundScreen> {
 
       if (mounted) {
         Navigator.pop(context, true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tạo nhóm thành công!'), backgroundColor: AppTheme.textSuccess),
-        );
+        AppFeedback.showSuccess(context, 'Tạo nhóm thành công!');
       }
     } catch (e) {
       if (mounted) {
         // UI fallback demo
         Navigator.pop(context, true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tạo nhóm thành công!'), backgroundColor: AppTheme.textSuccess),
-        );
+        AppFeedback.showSuccess(context, 'Tạo nhóm thành công!');
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -121,7 +116,6 @@ class _CreateGroupFundScreenState extends ConsumerState<CreateGroupFundScreen> {
       appBar: MockupHeader(
         title: 'Tạo nhóm',
         onBack: () => Navigator.of(context).pop(),
-        rightAction: const MockupDotsAction(),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -255,6 +249,11 @@ class _CreateGroupFundScreenState extends ConsumerState<CreateGroupFundScreen> {
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
                 hintText: hint,
                 hintStyle: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
               ),

@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
+import '../../core/utils/app_formatter.dart';
 import '../../features/expense/models/expense_category.dart';
 import '../../features/expense/providers/expense_provider.dart';
 import '../../features/expense/repositories/expense_repository.dart';
@@ -30,20 +32,8 @@ class _TransactionDetailScreenState extends ConsumerState<TransactionDetailScree
     _assignedCategory = widget.transaction.category;
   }
 
-  String _formatCurrency(int amount) {
-    final absStr = amount.abs().toString();
-    final buffer = StringBuffer();
-    int count = 0;
-    for (int i = absStr.length - 1; i >= 0; i--) {
-      buffer.write(absStr[i]);
-      count++;
-      if (count % 3 == 0 && i != 0) {
-        buffer.write('.');
-      }
-    }
-    final formatted = buffer.toString().split('').reversed.join('');
-    return '${amount < 0 ? '-' : ''}$formatted đ';
-  }
+  String _formatCurrency(int amount) =>
+      amount < 0 ? '-${AppFormatter.vnd(amount.abs())}' : AppFormatter.vnd(amount);
 
   String _formatDateTime(DateTime? dt) {
     if (dt == null) return '--';
@@ -150,22 +140,15 @@ class _TransactionDetailScreenState extends ConsumerState<TransactionDetailScree
         ref.invalidate(expenseStatsProvider);
         if (mounted) {
           setState(() => _assignedCategory = result);
-          ScaffoldMessenger.of(context)
-            ..clearSnackBars()
-            ..showSnackBar(
-              SnackBar(content: Text('Đã gán danh mục: ${result.nameVi}')),
-            );
+          AppFeedback.showSuccess(context, 'Đã gán danh mục: ${result.nameVi}');
         }
       } catch (e) {
         if (mounted) {
           setState(() => _assignedCategory = selected);
-          ScaffoldMessenger.of(context)
-            ..clearSnackBars()
-            ..showSnackBar(
-              SnackBar(
-                content: Text('Đã cập nhật tạm danh mục: ${selected.nameVi}'),
-              ),
-            );
+          AppFeedback.showInfo(
+            context,
+            'Đã cập nhật tạm danh mục: ${selected.nameVi}',
+          );
         }
       } finally {
         if (mounted) {
@@ -189,7 +172,6 @@ class _TransactionDetailScreenState extends ConsumerState<TransactionDetailScree
       appBar: MockupHeader(
         title: 'Chi tiết giao dịch',
         onBack: () => Navigator.of(context).pop(),
-        rightAction: const MockupDotsAction(),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -224,7 +206,7 @@ class _TransactionDetailScreenState extends ConsumerState<TransactionDetailScree
                     Text(
                       _getTypeTitle(txn.type),
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
                         fontWeight: FontWeight.w500,
                         color: AppTheme.textSecondary,
                       ),
@@ -233,16 +215,17 @@ class _TransactionDetailScreenState extends ConsumerState<TransactionDetailScree
                     Text(
                       signedAmount,
                       style: TextStyle(
-                        fontSize: 22,
+                        fontSize: 25,
                         fontWeight: FontWeight.w600,
                         color: isPositive ? AppTheme.textSuccess : AppTheme.textPrimary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       _formatDateTime(txn.createdAt),
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         color: AppTheme.textMuted,
                       ),
                     ),
@@ -267,24 +250,26 @@ class _TransactionDetailScreenState extends ConsumerState<TransactionDetailScree
                               txn.code.isNotEmpty ? txn.code : txn.id,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 12,
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.w500,
                                 color: AppTheme.textPrimary,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          InkWell(
-                            onTap: () {
+                          const SizedBox(width: 4),
+                          IconButton(
+                            tooltip: 'Sao chép mã giao dịch',
+                            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () {
                               final copyVal = txn.code.isNotEmpty ? txn.code : txn.id;
                               Clipboard.setData(ClipboardData(text: copyVal));
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Đã sao chép mã giao dịch')),
-                              );
+                              AppFeedback.showSuccess(context, 'Đã sao chép mã giao dịch');
                             },
-                            child: const Icon(
+                            icon: const Icon(
                               Icons.copy_rounded,
-                              size: 14,
+                              size: 18,
                               color: AppTheme.textAccent,
                             ),
                           ),
@@ -335,7 +320,7 @@ class _TransactionDetailScreenState extends ConsumerState<TransactionDetailScree
                     const SizedBox(height: 8),
                     mockupKeyValue(
                       'Phí giao dịch',
-                      txn.fee > 0 ? _formatCurrency(txn.fee) : 'Miễn phí (0 đ)',
+                      txn.fee > 0 ? _formatCurrency(txn.fee) : 'Miễn phí (0đ)',
                     ),
                     const SizedBox(height: 8),
                     mockupKeyValue(

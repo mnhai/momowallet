@@ -41,12 +41,25 @@ final bankLinksProvider = StateNotifierProvider<BankLinksNotifier, BankLinksStat
 
 class BankLinksNotifier extends StateNotifier<BankLinksState> {
   final BankRepository _bankRepository;
+  Future<void>? _inFlightFetch;
 
   BankLinksNotifier(this._bankRepository) : super(const BankLinksState()) {
     fetchBankLinks();
   }
 
-  Future<void> fetchBankLinks() async {
+  Future<void> fetchBankLinks() {
+    if (_inFlightFetch != null) return _inFlightFetch!;
+    final future = _doFetchBankLinks();
+    _inFlightFetch = future;
+    future.whenComplete(() {
+      if (identical(_inFlightFetch, future)) {
+        _inFlightFetch = null;
+      }
+    });
+    return future;
+  }
+
+  Future<void> _doFetchBankLinks() async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final links = await _bankRepository.getBankLinks();

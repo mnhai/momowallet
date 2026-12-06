@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_formatter.dart';
 import '../../../widgets/mockup_widgets.dart';
 import '../models/bnpl_debt_model.dart';
 import '../providers/bnpl_provider.dart';
+import 'bnpl_repayment_screen.dart';
 
 class BnplDebtsScreen extends ConsumerWidget {
   const BnplDebtsScreen({super.key});
@@ -38,12 +40,24 @@ class BnplDebtsScreen extends ConsumerWidget {
       child: Scaffold(
         backgroundColor: AppTheme.surface2,
         appBar: AppBar(
+          toolbarHeight: 48,
           backgroundColor: AppTheme.surface2,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          centerTitle: true,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, size: 21, color: AppTheme.textSecondary),
+            tooltip: 'Quay lại',
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
           title: const Text('Danh sách khoản nợ'),
           bottom: const TabBar(
             labelColor: AppTheme.textAccent,
             unselectedLabelColor: AppTheme.textSecondary,
             indicatorColor: AppTheme.fillAccent,
+            dividerColor: AppTheme.border,
+            dividerHeight: 0.5,
             tabs: [
               Tab(text: 'Trong hạn'),
               Tab(text: 'Quá hạn'),
@@ -75,6 +89,7 @@ class BnplDebtsScreen extends ConsumerWidget {
             return TabBarView(
               children: [
                 _buildDebtList(
+                  context,
                   ref,
                   activeDebts,
                   currencyFormat,
@@ -82,6 +97,7 @@ class BnplDebtsScreen extends ConsumerWidget {
                   'Không có khoản nợ trong hạn',
                 ),
                 _buildDebtList(
+                  context,
                   ref,
                   overdueDebts,
                   currencyFormat,
@@ -90,6 +106,7 @@ class BnplDebtsScreen extends ConsumerWidget {
                   isOverdueTab: true,
                 ),
                 _buildDebtList(
+                  context,
                   ref,
                   paidDebts,
                   currencyFormat,
@@ -125,6 +142,7 @@ class BnplDebtsScreen extends ConsumerWidget {
   }
 
   Widget _buildDebtList(
+    BuildContext context,
     WidgetRef ref,
     List<BnplDebtModel> list,
     NumberFormat curFmt,
@@ -144,7 +162,7 @@ class BnplDebtsScreen extends ConsumerWidget {
                 Center(
                   child: Text(
                     emptyMessage,
-                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                    style: const TextStyle(fontSize: 13.5, color: AppTheme.textMuted),
                   ),
                 ),
               ],
@@ -170,18 +188,19 @@ class BnplDebtsScreen extends ConsumerWidget {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
-                                fontSize: 12.5,
+                                fontSize: 14,
                                 color: AppTheme.textPrimary,
                               ),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            '${curFmt.format(debt.totalRemaining)} đ',
+                            AppFormatter.vnd(debt.totalRemaining),
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
-                              fontSize: 13,
+                              fontSize: 14.5,
                               color: isOverdueTab ? AppTheme.textDanger : AppTheme.textAccent,
+                              fontFeatures: const [FontFeature.tabularFigures()],
                             ),
                           ),
                         ],
@@ -191,21 +210,21 @@ class BnplDebtsScreen extends ConsumerWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Gốc ban đầu: ${curFmt.format(debt.originalAmount)} đ',
-                            style: const TextStyle(color: AppTheme.textSecondary, fontSize: 11),
+                            'Gốc ban đầu: ${AppFormatter.vnd(debt.originalAmount)}',
+                            style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                           ),
                           if (debt.feeAmount > 0)
                             Text(
-                              'Phí trễ: ${curFmt.format(debt.feeAmount - debt.feePaid)} đ',
+                              'Phí trễ: ${AppFormatter.vnd(debt.feeAmount - debt.feePaid)}',
                               style: const TextStyle(
                                 color: AppTheme.textDanger,
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 5),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -213,7 +232,7 @@ class BnplDebtsScreen extends ConsumerWidget {
                             'Hạn thanh toán: ${dateFmt.format(debt.dueDate)}',
                             style: TextStyle(
                               color: isOverdueTab ? AppTheme.textDanger : AppTheme.textMuted,
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: isOverdueTab ? FontWeight.w600 : FontWeight.normal,
                             ),
                           ),
@@ -221,6 +240,39 @@ class BnplDebtsScreen extends ConsumerWidget {
                             const MockupStatusPill(text: 'Đã tất toán', type: MockupPillType.ok),
                         ],
                       ),
+                      if (!debt.isPaid) ...[
+                        const Divider(height: 18, color: AppTheme.border),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: SizedBox(
+                            height: 38,
+                            child: ElevatedButton(
+                              onPressed: () async {
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const BnplRepaymentScreen(initialMethod: 'DUE'),
+                                  ),
+                                );
+                                ref.invalidate(bnplDebtsProvider);
+                                ref.invalidate(bnplProfileProvider);
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: isOverdueTab ? AppTheme.textDanger : AppTheme.fillAccent,
+                                foregroundColor: AppTheme.onAccent,
+                                minimumSize: const Size(0, 38),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                elevation: 0,
+                              ),
+                              child: const Text(
+                                'Thanh toán ngay',
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 );

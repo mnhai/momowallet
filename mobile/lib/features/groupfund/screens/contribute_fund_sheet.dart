@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_feedback.dart';
+import '../../../core/utils/app_formatter.dart';
 import '../models/group_fund_model.dart';
 import '../providers/group_fund_provider.dart';
 
@@ -38,19 +41,14 @@ class _ContributeFundSheetState extends ConsumerState<ContributeFundSheet> {
     final amount = int.tryParse(amountText);
 
     if (amount == null || amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng nhập số tiền hợp lệ')),
-      );
+      AppFeedback.showError(context, 'Vui lòng nhập số tiền hợp lệ');
       return;
     }
 
     if (widget.fund.minContribution != null && amount < widget.fund.minContribution!) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Mức đóng góp tối thiểu là ${_currencyFormat.format(widget.fund.minContribution)}',
-          ),
-        ),
+      AppFeedback.showError(
+        context,
+        'Mức đóng góp tối thiểu là ${AppFormatter.vnd(widget.fund.minContribution!)}',
       );
       return;
     }
@@ -66,18 +64,14 @@ class _ContributeFundSheetState extends ConsumerState<ContributeFundSheet> {
 
       if (mounted) {
         Navigator.pop(context, true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Đóng góp thành công ${_currencyFormat.format(amount)} vào quỹ!'),
-            backgroundColor: Colors.green,
-          ),
+        AppFeedback.showSuccess(
+          context,
+          'Đóng góp thành công ${AppFormatter.vnd(amount)} vào quỹ!',
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi đóng góp: $e'), backgroundColor: Colors.red),
-        );
+        AppFeedback.showError(context, 'Lỗi đóng góp: $e');
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -122,7 +116,7 @@ class _ContributeFundSheetState extends ConsumerState<ContributeFundSheet> {
               padding: const EdgeInsets.all(10),
               margin: const EdgeInsets.only(bottom: 12),
               decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.1),
+                color: AppTheme.bgAccent.withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(

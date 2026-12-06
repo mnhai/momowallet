@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../models/term_deposit.dart';
 import '../../providers/savings_provider.dart';
 import '../../repositories/savings_repository.dart';
+import '../../widgets/mockup_widgets.dart';
 import '../../widgets/pin_verification_dialog.dart';
 
 class TermDepositDetailScreen extends ConsumerStatefulWidget {
@@ -126,19 +128,12 @@ class _TermDepositDetailScreenState extends ConsumerState<TermDepositDetailScree
       );
 
       if (confirmed == true && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Tất toán sổ tiết kiệm thành công!'),
-            backgroundColor: AppTheme.successColor,
-          ),
-        );
+        AppFeedback.showSuccess(context, 'Tất toán sổ tiết kiệm thành công!');
         _fetchDetail();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi: $e'), backgroundColor: AppTheme.errorColor),
-        );
+        AppFeedback.showError(context, 'Lỗi: $e');
       }
     }
   }
@@ -147,14 +142,22 @@ class _TermDepositDetailScreenState extends ConsumerState<TermDepositDetailScree
   Widget build(BuildContext context) {
     if (_isLoading) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Chi tiết sổ tiết kiệm')),
+        backgroundColor: AppTheme.surface2,
+        appBar: MockupHeader(
+          title: 'Chi tiết sổ tiết kiệm',
+          onBack: () => Navigator.of(context).pop(),
+        ),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     if (_errorMessage != null || _deposit == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Chi tiết sổ tiết kiệm')),
+        backgroundColor: AppTheme.surface2,
+        appBar: MockupHeader(
+          title: 'Chi tiết sổ tiết kiệm',
+          onBack: () => Navigator.of(context).pop(),
+        ),
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -170,11 +173,15 @@ class _TermDepositDetailScreenState extends ConsumerState<TermDepositDetailScree
 
     final d = _deposit!;
     Color statusColor = d.isClosed
-        ? Colors.grey
-        : (d.displayStatus == 'Đến hạn' ? AppTheme.successColor : AppTheme.primaryColor);
+        ? AppTheme.textMuted
+        : (d.displayStatus == 'Đến hạn' ? AppTheme.textSuccess : AppTheme.fillAccent);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Chi tiết sổ tiết kiệm')),
+      backgroundColor: AppTheme.surface2,
+      appBar: MockupHeader(
+        title: 'Chi tiết sổ tiết kiệm',
+        onBack: () => Navigator.of(context).pop(),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -198,7 +205,7 @@ class _TermDepositDetailScreenState extends ConsumerState<TermDepositDetailScree
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: statusColor.withOpacity(0.12),
+                        color: statusColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(

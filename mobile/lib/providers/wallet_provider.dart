@@ -39,12 +39,25 @@ final walletProvider = StateNotifierProvider<WalletNotifier, WalletState>((ref) 
 
 class WalletNotifier extends StateNotifier<WalletState> {
   final WalletRepository _walletRepository;
+  Future<void>? _inFlightFetch;
 
   WalletNotifier(this._walletRepository) : super(const WalletState()) {
     fetchWallet();
   }
 
-  Future<void> fetchWallet() async {
+  Future<void> fetchWallet() {
+    if (_inFlightFetch != null) return _inFlightFetch!;
+    final future = _doFetchWallet();
+    _inFlightFetch = future;
+    future.whenComplete(() {
+      if (identical(_inFlightFetch, future)) {
+        _inFlightFetch = null;
+      }
+    });
+    return future;
+  }
+
+  Future<void> _doFetchWallet() async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final wallet = await _walletRepository.getWallet();

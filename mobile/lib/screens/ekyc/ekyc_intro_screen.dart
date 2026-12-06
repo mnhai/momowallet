@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/ekyc_provider.dart';
 import '../../widgets/mockup_widgets.dart';
@@ -36,13 +37,9 @@ class _EkycIntroScreenState extends ConsumerState<EkycIntroScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Không thể hoàn tất eKYC mẫu: ${e.toString().replaceAll('Exception:', '').trim()}',
-          ),
-          backgroundColor: AppTheme.textDanger,
-        ),
+      AppFeedback.showError(
+        context,
+        'Không thể hoàn tất eKYC mẫu: ${e.toString().replaceAll('Exception:', '').trim()}',
       );
     }
   }
@@ -58,12 +55,7 @@ class _EkycIntroScreenState extends ConsumerState<EkycIntroScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString().replaceAll('Exception:', '').trim()),
-          backgroundColor: AppTheme.textDanger,
-        ),
-      );
+      AppFeedback.showError(context, e.toString().replaceAll('Exception:', '').trim());
     }
   }
 
@@ -81,7 +73,6 @@ class _EkycIntroScreenState extends ConsumerState<EkycIntroScreen> {
       appBar: MockupHeader(
         title: 'Định danh điện tử (eKYC)',
         onBack: () => Navigator.of(context).pop(),
-        rightAction: const MockupDotsAction(),
       ),
       body: SafeArea(
         child: SingleChildScrollView(

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
+import '../../core/utils/app_formatter.dart';
 import '../../providers/savings_provider.dart';
 import '../../providers/wallet_provider.dart';
 import '../../widgets/pin_verification_dialog.dart';
@@ -18,7 +19,6 @@ class TailocDepositWithdrawSheet extends ConsumerStatefulWidget {
 
 class _TailocDepositWithdrawSheetState extends ConsumerState<TailocDepositWithdrawSheet> {
   final _amountController = TextEditingController();
-  final _currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: 'đ');
   String? _errorMessage;
 
   @override
@@ -55,7 +55,7 @@ class _TailocDepositWithdrawSheetState extends ConsumerState<TailocDepositWithdr
     }
 
     final title = widget.isDeposit ? 'Xác thực nạp Ví Tài Lộc' : 'Xác thực rút tiền về ví chính';
-    final subtitle = 'Số tiền: ${_currencyFormat.format(amount)}';
+    final subtitle = 'Số tiền: ${AppFormatter.vnd(amount)}';
 
     final confirmed = await PinVerificationDialog.show(
       context,
@@ -72,11 +72,11 @@ class _TailocDepositWithdrawSheetState extends ConsumerState<TailocDepositWithdr
     );
 
     if (confirmed == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(widget.isDeposit ? 'Nạp tiền vào Ví Tài Lộc thành công!' : 'Rút tiền về ví chính thành công!'),
-          backgroundColor: AppTheme.successColor,
-        ),
+      AppFeedback.showSuccess(
+        context,
+        widget.isDeposit
+            ? 'Nạp tiền vào Ví Tài Lộc thành công!'
+            : 'Rút tiền về ví chính thành công!',
       );
       Navigator.pop(context);
     }
@@ -134,8 +134,8 @@ class _TailocDepositWithdrawSheetState extends ConsumerState<TailocDepositWithdr
                 children: [
                   Text(sourceLabel, style: TextStyle(color: Colors.grey.shade700)),
                   Text(
-                    _currencyFormat.format(available),
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryColor),
+                    AppFormatter.vnd(available),
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textAccent),
                   ),
                 ],
               ),

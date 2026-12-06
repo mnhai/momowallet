@@ -4,7 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_feedback.dart';
+import '../../../core/utils/app_formatter.dart';
 import '../../../widgets/mockup_widgets.dart';
+import '../../../widgets/skeleton_widgets.dart';
 import '../models/group_activity_model.dart';
 import '../models/group_fund_model.dart';
 import '../models/group_member_model.dart';
@@ -92,20 +95,10 @@ class _GroupFundDetailScreenState extends ConsumerState<GroupFundDetailScreen> {
     try {
       await ref.read(groupFundActionNotifierProvider.notifier).inviteMember(fund.id, phone);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Đã gửi lời mời tới $phone'),
-          backgroundColor: AppTheme.textSuccess,
-        ),
-      );
+      AppFeedback.showSuccess(context, 'Đã gửi lời mời tới $phone');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_extractError(e)),
-          backgroundColor: AppTheme.textDanger,
-        ),
-      );
+      AppFeedback.showError(context, _extractError(e));
     }
   }
 
@@ -144,21 +137,11 @@ class _GroupFundDetailScreenState extends ConsumerState<GroupFundDetailScreen> {
     try {
       await ref.read(groupFundActionNotifierProvider.notifier).dissolveFund(fund.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Đã giải tán quỹ nhóm thành công'),
-          backgroundColor: AppTheme.textSuccess,
-        ),
-      );
+      AppFeedback.showSuccess(context, 'Đã giải tán quỹ nhóm thành công');
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_extractError(e)),
-          backgroundColor: AppTheme.textDanger,
-        ),
-      );
+      AppFeedback.showError(context, _extractError(e));
     }
   }
 
@@ -193,12 +176,7 @@ class _GroupFundDetailScreenState extends ConsumerState<GroupFundDetailScreen> {
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_extractError(e)),
-          backgroundColor: AppTheme.textDanger,
-        ),
-      );
+      AppFeedback.showError(context, _extractError(e));
     }
   }
 
@@ -300,7 +278,17 @@ class _GroupFundDetailScreenState extends ConsumerState<GroupFundDetailScreen> {
                   ),
                 ),
               )
-            : const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            : const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SkeletonHeroCard(),
+                    SizedBox(height: 12),
+                    SkeletonCard(height: 110),
+                  ],
+                ),
+              ),
       );
     }
 
@@ -338,28 +326,29 @@ class _GroupFundDetailScreenState extends ConsumerState<GroupFundDetailScreen> {
                         children: [
                           const Text(
                             'Số dư quỹ',
-                            style: TextStyle(fontSize: 12, color: AppTheme.onAccent),
+                            style: TextStyle(fontSize: 13, color: AppTheme.onAccent),
                           ),
                           Text(
                             fund.groupCode,
-                            style: const TextStyle(fontSize: 10.5, color: Colors.white70),
+                            style: const TextStyle(fontSize: 12, color: AppTheme.onAccentMuted),
                           ),
                         ],
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${currencyFormatter.format(fund.balance)}đ',
+                        AppFormatter.vnd(fund.balance),
                         style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w500,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w600,
                           color: AppTheme.onAccent,
+                          fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
                       if (target > 0) ...[
                         const SizedBox(height: 6),
                         Text(
-                          'Mục tiêu: $pctText của ${currencyFormatter.format(target)}đ',
-                          style: const TextStyle(fontSize: 11, color: Colors.white70),
+                          'Mục tiêu: $pctText của ${AppFormatter.vnd(target)}',
+                          style: const TextStyle(fontSize: 12, color: AppTheme.onAccentMuted),
                         ),
                         const SizedBox(height: 6),
                         MockupProgressBar(
@@ -391,13 +380,16 @@ class _GroupFundDetailScreenState extends ConsumerState<GroupFundDetailScreen> {
                                 foregroundColor: Colors.white,
                                 disabledForegroundColor: Colors.white38,
                                 side: BorderSide(
-                                  color: (fund.isLeader && isActive) ? Colors.white70 : Colors.white24,
+                                  color: (fund.isLeader && isActive)
+                                      ? AppTheme.onAccentMuted
+                                      : Colors.white24,
                                   width: 0.8,
                                 ),
-                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                minimumSize: const Size(0, 42),
+                                padding: const EdgeInsets.symmetric(vertical: 8),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               ),
-                              child: const Text('Rút quỹ', style: TextStyle(fontSize: 12)),
+                              child: const Text('Rút quỹ', style: TextStyle(fontSize: 13.5)),
                             ),
                           ),
                         ],
@@ -409,7 +401,7 @@ class _GroupFundDetailScreenState extends ConsumerState<GroupFundDetailScreen> {
                 const SizedBox(height: 6),
                 const Text(
                   'Rút quỹ chỉ dành cho trưởng nhóm',
-                  style: TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
+                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
                 ),
 
                 const SizedBox(height: 14),

@@ -1,17 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../core/theme/app_theme.dart';
+import '../core/utils/app_formatter.dart';
 import '../providers/wallet_provider.dart';
 
 class WalletBalanceCard extends ConsumerWidget {
   const WalletBalanceCard({super.key});
 
-  String _formatCurrency(int amount) {
-    final formatter = NumberFormat('#,###', 'vi_VN');
-    return '${formatter.format(amount)} đ';
-  }
+  String _formatCurrency(int amount) => AppFormatter.vnd(amount);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,7 +29,7 @@ class WalletBalanceCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: AppTheme.primaryColor.withOpacity(0.3),
+            color: AppTheme.primaryColor.withValues(alpha: 0.3),
             blurRadius: 16,
             offset: const Offset(0, 8),
           ),
@@ -49,7 +46,7 @@ class WalletBalanceCard extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
+                      color: Colors.white.withValues(alpha: 0.2),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
@@ -62,7 +59,7 @@ class WalletBalanceCard extends ConsumerWidget {
                   const Text(
                     'Ví chính',
                     style: TextStyle(
-                      color: Colors.white70,
+                      color: AppTheme.onAccentMuted,
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
                     ),
@@ -112,7 +109,7 @@ class WalletBalanceCard extends ConsumerWidget {
           const Text(
             'Số dư khả dụng',
             style: TextStyle(
-              color: Colors.white60,
+              color: AppTheme.onAccentMuted,
               fontSize: 13,
             ),
           ),
@@ -159,14 +156,14 @@ class WalletBalanceCard extends ConsumerWidget {
                 children: [
                   const Icon(
                     Icons.lock_clock,
-                    color: Colors.white70,
+                    color: AppTheme.onAccentMuted,
                     size: 16,
                   ),
                   const SizedBox(width: 6),
                   const Text(
                     'Tạm giữ: ',
                     style: TextStyle(
-                      color: Colors.white70,
+                      color: AppTheme.onAccentMuted,
                       fontSize: 13,
                     ),
                   ),
@@ -186,8 +183,8 @@ class WalletBalanceCard extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: (wallet?.status == 'ACTIVE')
-                      ? Colors.green.withOpacity(0.3)
-                      : Colors.orange.withOpacity(0.3),
+                      ? Colors.green.withValues(alpha: 0.3)
+                      : Colors.orange.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: (wallet?.status == 'ACTIVE')

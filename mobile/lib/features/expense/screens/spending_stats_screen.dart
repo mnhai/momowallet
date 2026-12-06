@@ -9,6 +9,7 @@ import '../../../models/transaction.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../screens/transaction/transaction_detail_screen.dart';
 import '../../../widgets/mockup_widgets.dart';
+import '../../../widgets/skeleton_widgets.dart';
 import '../models/expense_stats.dart';
 import '../providers/expense_provider.dart';
 import 'spending_limits_screen.dart';
@@ -149,7 +150,9 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
               title: 'Thống kê chi tiêu',
               onBack: () => Navigator.of(context).pop(),
               rightAction: IconButton(
-                icon: const Icon(Icons.tune, size: 18, color: AppTheme.textSecondary),
+                icon: const Icon(Icons.tune, size: 20, color: AppTheme.textSecondary),
+                tooltip: 'Hạn mức chi tiêu',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const SpendingLimitsScreen()),
@@ -176,11 +179,16 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                     children: [
                       const Text(
                         'Thống kê chi tiêu',
-                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textPrimary,
+                        ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.tune, size: 18, color: AppTheme.textSecondary),
+                        icon: const Icon(Icons.tune, size: 20, color: AppTheme.textSecondary),
                         tooltip: 'Hạn mức chi tiêu',
+                        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                         onPressed: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(builder: (_) => const SpendingLimitsScreen()),
@@ -195,29 +203,25 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    InkWell(
-                      onTap: _previousMonth,
-                      borderRadius: BorderRadius.circular(16),
-                      child: const Padding(
-                        padding: EdgeInsets.all(4.0),
-                        child: Icon(Icons.chevron_left, size: 20, color: AppTheme.textSecondary),
-                      ),
+                    IconButton(
+                      onPressed: _previousMonth,
+                      tooltip: 'Tháng trước',
+                      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                      icon: const Icon(Icons.chevron_left, size: 22, color: AppTheme.textSecondary),
                     ),
                     Text(
                       monthLabel,
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.textPrimary,
                       ),
                     ),
-                    InkWell(
-                      onTap: _nextMonth,
-                      borderRadius: BorderRadius.circular(16),
-                      child: const Padding(
-                        padding: EdgeInsets.all(4.0),
-                        child: Icon(Icons.chevron_right, size: 20, color: AppTheme.textSecondary),
-                      ),
+                    IconButton(
+                      onPressed: _nextMonth,
+                      tooltip: 'Tháng sau',
+                      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                      icon: const Icon(Icons.chevron_right, size: 22, color: AppTheme.textSecondary),
                     ),
                   ],
                 ),
@@ -254,6 +258,20 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                     income: stats?.totalIncome ?? 0,
                     expense: stats?.totalExpense ?? 0,
                     net: stats?.netCashflow ?? 0,
+                  ),
+                  const SizedBox(height: 6),
+                  const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.info_outline, size: 14, color: AppTheme.textMuted),
+                      SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          'Tổng Chi gồm chuyển tiền, thanh toán, nạp quỹ và rút về ngân hàng. Hạn mức chi tiêu chỉ tính chi tiêu (không gồm rút về ngân hàng).',
+                          style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+                        ),
+                      ),
+                    ],
                   ),
 
                   const SizedBox(height: 12),
@@ -354,10 +372,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
     required bool isLoading,
   }) {
     if (isLoading) {
-      return const MockupCard(
-        padding: EdgeInsets.symmetric(vertical: 28),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return const SkeletonCard(height: 165);
     }
 
     if (dailyStats.isEmpty) {
@@ -403,7 +418,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                   '${formatDay(activeStat.date)}: +${_formatCompactCurrency(activeStat.income)} / -${_formatCompactCurrency(activeStat.expense)}',
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w500,
                     color: AppTheme.textSecondary,
                   ),
@@ -444,7 +459,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                   formatDay(dailyStats[i].date),
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 9.5,
+                    fontSize: 11,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                     color: isSelected ? AppTheme.textAccent : AppTheme.textMuted,
                   ),
@@ -463,10 +478,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
     required bool isLoading,
   }) {
     if (isLoading) {
-      return const MockupCard(
-        padding: EdgeInsets.symmetric(vertical: 28),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return const SkeletonCard(height: 165);
     }
 
     if (categories.isEmpty) {
@@ -653,6 +665,21 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
               ),
             );
           }),
+          if (categories.any((c) => c.code == 'UNCATEGORIZED')) ...[
+            const SizedBox(height: 10),
+            const Row(
+              children: [
+                Icon(Icons.touch_app_outlined, size: 14, color: AppTheme.textAccent),
+                SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    'Chạm vào giao dịch bên dưới để gán danh mục chi tiêu.',
+                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -679,7 +706,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
               const Spacer(),
               Text(
                 '${entries.length} GD',
-                style: const TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
+                style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
               ),
             ],
           ),
@@ -687,7 +714,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
 
           // Table Header
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
             decoration: BoxDecoration(
               color: AppTheme.surface1,
               borderRadius: BorderRadius.circular(6),
@@ -699,7 +726,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                   child: Text(
                     'Ngày',
                     style: TextStyle(
-                      fontSize: 10.5,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.textSecondary,
                     ),
@@ -710,7 +737,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                   child: Text(
                     'Giao dịch',
                     style: TextStyle(
-                      fontSize: 10.5,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.textSecondary,
                     ),
@@ -722,7 +749,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                     'Loại',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 10.5,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.textSecondary,
                     ),
@@ -734,7 +761,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                     'Số tiền',
                     textAlign: TextAlign.right,
                     style: TextStyle(
-                      fontSize: 10.5,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.textSecondary,
                     ),
@@ -750,7 +777,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
               child: Center(
                 child: Text(
                   'Không có giao dịch trong tháng / bộ lọc này',
-                  style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+                  style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
                 ),
               ),
             )
@@ -792,7 +819,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                         flex: 2,
                         child: Text(
                           dateStr,
-                          style: const TextStyle(fontSize: 10.5, color: AppTheme.textSecondary),
+                          style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
                         ),
                       ),
                       Expanded(
@@ -805,7 +832,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 11,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.w500,
                                 color: AppTheme.textPrimary,
                               ),
@@ -814,7 +841,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                               entry.categoryLabel,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 9.5, color: AppTheme.textMuted),
+                              style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
                             ),
                           ],
                         ),
@@ -838,7 +865,7 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                                 typeShort,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 11,
                                   color: AppTheme.textSecondary,
                                 ),
                               ),
@@ -852,9 +879,10 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
                           '${isIncome ? '+' : '-'}${_formatCompactCurrency(tx.amount)}',
                           textAlign: TextAlign.right,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                             color: isIncome ? AppTheme.textSuccess : AppTheme.textPrimary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ),
@@ -891,28 +919,10 @@ class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
 
   Widget _buildFilterChip(String label, String value) {
     final isSelected = _tableFlowFilter == value;
-    return InkWell(
+    return MockupChip(
+      label: label,
+      isSelected: isSelected,
       onTap: () => setState(() => _tableFlowFilter = value),
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: isSelected ? AppTheme.fillAccent : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: isSelected ? Colors.transparent : AppTheme.borderStrong,
-            width: 0.5,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 10.5,
-            fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
-            color: isSelected ? AppTheme.onAccent : AppTheme.textPrimary,
-          ),
-        ),
-      ),
     );
   }
 }
@@ -933,16 +943,17 @@ class _SummaryMetric extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(label, style: const TextStyle(fontSize: 10.5, color: AppTheme.textSecondary)),
+        Text(label, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
         const SizedBox(height: 3),
         Text(
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 13.5,
+            fontSize: 15,
             fontWeight: FontWeight.w600,
             color: color,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],

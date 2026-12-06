@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
@@ -8,6 +11,7 @@ class PinVerificationDialog extends StatefulWidget {
   final String subtitle;
   final bool isStepUpAuth;
   final String phoneMasked;
+  final int maxAttempts;
   final Future<void> Function(String pin) onConfirm;
 
   const PinVerificationDialog({
@@ -16,6 +20,7 @@ class PinVerificationDialog extends StatefulWidget {
     this.subtitle = 'Vui lòng nhập mã PIN gồm 6 số để xác thực',
     this.isStepUpAuth = false,
     this.phoneMasked = '****4567',
+    this.maxAttempts = 5,
     required this.onConfirm,
   });
 
@@ -25,6 +30,7 @@ class PinVerificationDialog extends StatefulWidget {
     String subtitle = 'Vui lòng nhập mã PIN gồm 6 số để xác thực',
     bool isStepUpAuth = false,
     String phoneMasked = '****4567',
+    int maxAttempts = 5,
     required Future<void> Function(String pin) onConfirm,
   }) {
     return showModalBottomSheet<bool>(
@@ -36,6 +42,7 @@ class PinVerificationDialog extends StatefulWidget {
         subtitle: subtitle,
         isStepUpAuth: isStepUpAuth,
         phoneMasked: phoneMasked,
+        maxAttempts: maxAttempts,
         onConfirm: onConfirm,
       ),
     );
@@ -45,11 +52,43 @@ class PinVerificationDialog extends StatefulWidget {
   State<PinVerificationDialog> createState() => _PinVerificationDialogState();
 }
 
-class _PinVerificationDialogState extends State<PinVerificationDialog> {
+class _PinVerificationDialogState extends State<PinVerificationDialog>
+    with SingleTickerProviderStateMixin {
   String _pin = '';
   bool _isLoading = false;
   String? _errorMessage;
   int _selectedMethodIndex = 0; // 0: OTP, 1: PIN, 2: Sinh trắc
+  int _failedAttempts = 0;
+  late final AnimationController _shakeController;
+
+  @override
+  void initState() {
+    super.initState();
+    _shakeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 150),
+    );
+  }
+
+  @override
+  void dispose() {
+    _shakeController.dispose();
+    super.dispose();
+  }
+
+  String _extractPinError(Object err) {
+    if (err is DioException) {
+      final data = err.response?.data;
+      if (data is Map && data['error'] is Map && data['error']['message'] != null) {
+        return data['error']['message'].toString();
+      }
+      if (data is Map && data['message'] != null) {
+        return data['message'].toString();
+      }
+    }
+    final cleaned = err.toString().replaceAll('Exception:', '').trim();
+    return cleaned.isNotEmpty ? cleaned : 'Mã PIN không chính xác';
+  }
 
   void _onKeyPressed(String key) {
     if (_isLoading) return;
@@ -85,11 +124,20 @@ class _PinVerificationDialogState extends State<PinVerificationDialog> {
       }
     } catch (e) {
       if (mounted) {
+        final nextFailed = _failedAttempts + 1;
+        final remaining = (widget.maxAttempts - nextFailed).clamp(0, widget.maxAttempts);
+        String msg = _extractPinError(e);
+        final lowerMsg = msg.toLowerCase();
+        if (!lowerMsg.contains('còn') && !lowerMsg.contains('khóa') && remaining > 0) {
+          msg = '$msg (còn $remaining/${widget.maxAttempts} lần thử)';
+        }
         setState(() {
           _pin = '';
           _isLoading = false;
-          _errorMessage = e.toString().replaceAll('Exception:', '').trim();
+          _failedAttempts = nextFailed;
+          _errorMessage = msg;
         });
+        _shakeController.forward(from: 0);
       }
     }
   }
@@ -127,12 +175,12 @@ class _PinVerificationDialogState extends State<PinVerificationDialog> {
           Text(
             widget.isStepUpAuth ? 'Xác thực giao dịch' : widget.title,
             style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
               color: AppTheme.textPrimary,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
 
           // Subtitle
           Text(
@@ -140,41 +188,56 @@ class _PinVerificationDialogState extends State<PinVerificationDialog> {
                 ? 'Nhập mã OTP gửi tới ${widget.phoneMasked}'
                 : widget.subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+            style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
 
-          // Digits display (boxes)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(6, (index) {
-              final isFilled = index < _pin.length;
-              final digit = isFilled ? _pin[index] : '';
+          // Digits display (boxes with 150ms horizontal shake on error)
+          AnimatedBuilder(
+            animation: _shakeController,
+            builder: (_, child) {
+              final dx = _shakeController.isAnimating
+                  ? math.sin(_shakeController.value * math.pi * 3) * 8
+                  : 0.0;
+              return Transform.translate(
+                offset: Offset(dx, 0),
+                child: child,
+              );
+            },
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(6, (index) {
+                final isFilled = index < _pin.length;
+                final digit = isFilled ? _pin[index] : '';
+                final hasErr = _errorMessage != null;
 
-              return Container(
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                width: 34,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppTheme.surface1,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: index == _pin.length ? AppTheme.fillAccent : AppTheme.borderStrong,
-                    width: index == _pin.length ? 1.5 : 0.5,
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    widget.isStepUpAuth ? digit : (isFilled ? '•' : ''),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary,
+                return Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  width: 38,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: AppTheme.surface1,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: hasErr
+                          ? AppTheme.textDanger
+                          : (index == _pin.length ? AppTheme.fillAccent : AppTheme.borderStrong),
+                      width: (hasErr || index == _pin.length) ? 1.5 : 0.5,
                     ),
                   ),
-                ),
-              );
-            }),
+                  child: Center(
+                    child: Text(
+                      widget.isStepUpAuth ? digit : (isFilled ? '•' : ''),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
           ),
 
           if (widget.isStepUpAuth) ...[
@@ -217,10 +280,15 @@ class _PinVerificationDialogState extends State<PinVerificationDialog> {
           ],
 
           if (_errorMessage != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               _errorMessage!,
-              style: const TextStyle(color: AppTheme.textDanger, fontSize: 11),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppTheme.textDanger,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
 
@@ -262,13 +330,14 @@ class _PinVerificationDialogState extends State<PinVerificationDialog> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            const SizedBox(width: 60, height: 42),
+            const SizedBox(width: 64, height: 46),
             _buildKey('0'),
             SizedBox(
-              width: 60,
-              height: 42,
+              width: 64,
+              height: 46,
               child: IconButton(
-                icon: const Icon(Icons.backspace_outlined, size: 18, color: AppTheme.textSecondary),
+                tooltip: 'Xóa ký tự',
+                icon: const Icon(Icons.backspace_outlined, size: 20, color: AppTheme.textSecondary),
                 onPressed: _onBackspace,
               ),
             ),
@@ -280,18 +349,18 @@ class _PinVerificationDialogState extends State<PinVerificationDialog> {
 
   Widget _buildKey(String number) {
     return SizedBox(
-      width: 60,
-      height: 42,
+      width: 64,
+      height: 46,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(21),
+          borderRadius: BorderRadius.circular(23),
           onTap: () => _onKeyPressed(number),
           child: Center(
             child: Text(
               number,
               style: const TextStyle(
-                fontSize: 18,
+                fontSize: 20,
                 fontWeight: FontWeight.w500,
                 color: AppTheme.textPrimary,
               ),

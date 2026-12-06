@@ -112,7 +112,7 @@ class _CategoryPickerSheetState extends ConsumerState<CategoryPickerSheet> {
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: isSelected ? Colors.blue.withOpacity(0.1) : Colors.grey.shade50,
+                        color: isSelected ? Colors.blue.withValues(alpha: 0.1) : Colors.grey.shade50,
                         border: Border.all(
                           color: isSelected ? Colors.blue : Colors.grey.shade300,
                           width: isSelected ? 2 : 1,

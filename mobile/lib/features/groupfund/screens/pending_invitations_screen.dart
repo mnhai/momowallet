@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_feedback.dart';
+import '../../../widgets/mockup_widgets.dart';
 import '../models/group_invitation_model.dart';
 import '../providers/group_fund_provider.dart';
 
@@ -14,8 +17,10 @@ class PendingInvitationsScreen extends ConsumerWidget {
     final dateFormat = DateFormat('dd/MM/yyyy HH:mm');
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Lời mời tham gia quỹ'),
+      backgroundColor: AppTheme.surface2,
+      appBar: MockupHeader(
+        title: 'Lời mời tham gia quỹ',
+        onBack: () => Navigator.of(context).pop(),
       ),
       body: invitationsAsync.when(
         data: (invitations) {
@@ -105,7 +110,7 @@ class PendingInvitationsScreen extends ConsumerWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.amber.withOpacity(0.2),
+                    color: Colors.amber.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: const Text(
@@ -168,18 +173,15 @@ class PendingInvitationsScreen extends ConsumerWidget {
             fundId: fundId,
           );
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(accept ? 'Đã tham gia quỹ nhóm!' : 'Đã từ chối lời mời.'),
-            backgroundColor: accept ? Colors.green : Colors.grey[700],
-          ),
-        );
+        if (accept) {
+          AppFeedback.showSuccess(context, 'Đã tham gia quỹ nhóm!');
+        } else {
+          AppFeedback.showInfo(context, 'Đã từ chối lời mời.');
+        }
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi: $e'), backgroundColor: Colors.red),
-        );
+        AppFeedback.showError(context, 'Lỗi: $e');
       }
     }
   }

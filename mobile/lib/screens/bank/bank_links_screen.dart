@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../models/bank_link.dart';
 import '../../providers/bank_provider.dart';
 import '../../repositories/bank_repository.dart';
@@ -147,21 +148,14 @@ class _BankLinksScreenState extends ConsumerState<BankLinksScreen> {
       );
 
       if (pinResult == true && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Hủy liên kết ngân hàng thành công!'),
-            backgroundColor: AppTheme.textSuccess,
-          ),
-        );
+        AppFeedback.showSuccess(context, 'Hủy liên kết ngân hàng thành công!');
         ref.read(bankLinksProvider.notifier).fetchBankLinks();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Lỗi hủy liên kết: ${e.toString().replaceAll('Exception:', '').trim()}'),
-            backgroundColor: AppTheme.textDanger,
-          ),
+        AppFeedback.showError(
+          context,
+          'Lỗi hủy liên kết: ${e.toString().replaceAll('Exception:', '').trim()}',
         );
       }
     }
@@ -176,7 +170,6 @@ class _BankLinksScreenState extends ConsumerState<BankLinksScreen> {
       appBar: MockupHeader(
         title: 'Ngân hàng liên kết',
         onBack: () => Navigator.of(context).pop(),
-        rightAction: const MockupDotsAction(),
       ),
       body: SafeArea(
         child: RefreshIndicator(

@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_feedback.dart';
 import '../../../widgets/mockup_widgets.dart';
+import '../../../widgets/skeleton_widgets.dart';
 import '../models/group_invitation_model.dart';
 import '../providers/group_fund_provider.dart';
 import 'create_group_fund_screen.dart';
@@ -32,30 +34,20 @@ class _GroupFundDashboardScreenState extends ConsumerState<GroupFundDashboardScr
             fundId: inv.fundId,
           );
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              accept
-                  ? 'Đã tham gia nhóm ${inv.fundName}!'
-                  : 'Đã từ chối lời mời tham gia ${inv.fundName}',
-            ),
-            backgroundColor: accept ? AppTheme.textSuccess : null,
-          ),
-        );
+      final msg = accept
+          ? 'Đã tham gia nhóm ${inv.fundName}!'
+          : 'Đã từ chối lời mời tham gia ${inv.fundName}';
+      if (accept) {
+        AppFeedback.showSuccess(context, msg);
+      } else {
+        AppFeedback.showInfo(context, msg);
+      }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              'Không thể xử lý lời mời: ${e.toString().replaceAll('Exception:', '').trim()}',
-            ),
-            backgroundColor: AppTheme.textDanger,
-          ),
-        );
+      AppFeedback.showError(
+        context,
+        'Không thể xử lý lời mời: ${e.toString().replaceAll('Exception:', '').trim()}',
+      );
     } finally {
       if (mounted) {
         setState(() => _processingInvitationId = null);
@@ -259,10 +251,7 @@ class _GroupFundDashboardScreenState extends ConsumerState<GroupFundDashboardScr
                       }).toList(),
                     );
                   },
-                  loading: () => const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 28),
-                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                  ),
+                  loading: () => const SkeletonListCard(itemCount: 3),
                   error: (_, __) => MockupCard(
                     padding: const EdgeInsets.all(14),
                     child: Column(

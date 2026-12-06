@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../providers/auth_provider.dart';
 import 'register_screen.dart';
 
@@ -44,27 +46,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
 
     if (success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Đăng nhập thành công!'),
-          backgroundColor: AppTheme.textSuccess,
-        ),
-      );
+      AppFeedback.showSuccess(context, 'Đăng nhập thành công!');
     }
   }
 
   Future<void> _handleBiometricLogin() async {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Row(
-          children: [
-            Icon(Icons.fingerprint, color: Colors.white, size: 20),
-            SizedBox(width: 8),
-            Text('Đang xác thực FaceID / Vân tay...'),
-          ],
-        ),
-        backgroundColor: AppTheme.fillAccent,
-      ),
+    AppFeedback.showInfo(
+      context,
+      'Đăng nhập sinh trắc học chưa được bật trên thiết bị này. Vui lòng dùng mật khẩu.',
     );
   }
 
@@ -112,16 +101,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               const Text(
                                 'Chào mừng trở lại',
                                 style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
                                   color: AppTheme.textPrimary,
                                 ),
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 4),
                               const Text(
                                 'Đăng nhập để tiếp tục',
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 13.5,
                                   color: AppTheme.textMuted,
                                 ),
                               ),
@@ -179,12 +168,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         TextFormField(
                           controller: _phoneController,
                           keyboardType: TextInputType.phone,
-                          style: const TextStyle(fontSize: 13, color: AppTheme.textPrimary),
+                          style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
                           decoration: InputDecoration(
                             hintText: 'Số điện thoại hoặc email',
-                            hintStyle: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                            suffixIcon: const Icon(Icons.person_outline, size: 18, color: AppTheme.textSecondary),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            hintStyle: const TextStyle(fontSize: 13.5, color: AppTheme.textMuted),
+                            suffixIcon: const Icon(Icons.person_outline, size: 20, color: AppTheme.textSecondary),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(8),
                               borderSide: const BorderSide(color: AppTheme.borderStrong, width: 0.5),
@@ -208,19 +197,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         TextFormField(
                           controller: _passwordController,
                           obscureText: _obscurePassword,
-                          style: const TextStyle(fontSize: 13, color: AppTheme.textPrimary),
+                          style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
                           decoration: InputDecoration(
                             hintText: 'Mật khẩu',
-                            hintStyle: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                            hintStyle: const TextStyle(fontSize: 13.5, color: AppTheme.textMuted),
                             suffixIcon: IconButton(
+                              tooltip: _obscurePassword ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
                               icon: Icon(
                                 _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                                size: 18,
+                                size: 20,
                                 color: AppTheme.textSecondary,
                               ),
                               onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                             ),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(8),
                               borderSide: const BorderSide(color: AppTheme.borderStrong, width: 0.5),
@@ -244,17 +234,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         Align(
                           alignment: Alignment.centerRight,
                           child: InkWell(
+                            borderRadius: BorderRadius.circular(6),
                             onTap: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Chức năng Quên mật khẩu đang được xử lý.')),
+                              AppFeedback.showInfo(
+                                context,
+                                'Chức năng Quên mật khẩu đang được xử lý.',
                               );
                             },
-                            child: const Text(
-                              'Quên mật khẩu?',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: AppTheme.textAccent,
-                                fontWeight: FontWeight.w500,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                              child: Text(
+                                'Quên mật khẩu?',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: AppTheme.textAccent,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ),
                           ),
@@ -269,34 +264,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             backgroundColor: AppTheme.fillAccent,
                             foregroundColor: AppTheme.onAccent,
                             elevation: 0,
-                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            minimumSize: const Size(double.infinity, 46),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
                           child: _isLoading
                               ? const SizedBox(
-                                  height: 16,
-                                  width: 16,
+                                  height: 18,
+                                  width: 18,
                                   child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                                 )
-                              : const Text('Đăng nhập', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                              : const Text('Đăng nhập', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
                         ),
 
-                        const SizedBox(height: 8),
-
-                        // Nút Dùng FaceID hoặc vân tay (.b2)
-                        OutlinedButton.icon(
-                          onPressed: (_isLoading || isLocked) ? null : _handleBiometricLogin,
-                          icon: const Icon(Icons.fingerprint, size: 18, color: AppTheme.textPrimary),
-                          label: const Text(
-                            'Dùng FaceID hoặc vân tay',
-                            style: TextStyle(fontSize: 12, color: AppTheme.textPrimary),
+                        // Nút Dùng FaceID hoặc vân tay (.b2) — chỉ hiển thị trên thiết bị di động native
+                        if (!kIsWeb) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: (_isLoading || isLocked) ? null : _handleBiometricLogin,
+                            icon: const Icon(Icons.fingerprint, size: 18, color: AppTheme.textPrimary),
+                            label: const Text(
+                              'Dùng FaceID hoặc vân tay',
+                              style: TextStyle(fontSize: 12, color: AppTheme.textPrimary),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              side: const BorderSide(color: AppTheme.borderStrong, width: 0.5),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
                           ),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            side: const BorderSide(color: AppTheme.borderStrong, width: 0.5),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                        ),
+                        ],
 
                         const SizedBox(height: 14),
 
@@ -306,20 +303,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           children: [
                             const Text(
                               'Chưa có tài khoản? ',
-                              style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                              style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
                             ),
                             InkWell(
+                              borderRadius: BorderRadius.circular(6),
                               onTap: () {
                                 Navigator.of(context).push(
                                   MaterialPageRoute(builder: (context) => const RegisterScreen()),
                                 );
                               },
-                              child: const Text(
-                                'Đăng ký',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppTheme.textAccent,
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                                child: Text(
+                                  'Đăng ký',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.textAccent,
+                                  ),
                                 ),
                               ),
                             ),
@@ -332,11 +333,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                 // Footer notice: "Sai 5 lần sẽ bị khóa 15 phút"
                 const Padding(
-                  padding: EdgeInsets.only(bottom: 6),
+                  padding: EdgeInsets.only(bottom: 8),
                   child: Text(
                     'Sai 5 lần sẽ bị khóa 15 phút',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                    style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
                   ),
                 ),
               ],

@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_feedback.dart';
+import '../../../widgets/mockup_widgets.dart';
 import '../models/spending_limit.dart';
 import '../providers/expense_provider.dart';
 import '../repositories/expense_repository.dart';
@@ -84,9 +87,7 @@ class _SetSpendingLimitScreenState extends ConsumerState<SetSpendingLimitScreen>
   Future<void> _submit({bool acknowledgeBelowSpent = false}) async {
     final amount = int.tryParse(_amountController.text.replaceAll('.', '').replaceAll(',', ''));
     if (amount == null || amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng nhập số tiền hạn mức hợp lệ (> 0)')),
-      );
+      AppFeedback.showError(context, 'Vui lòng nhập số tiền hạn mức hợp lệ (> 0)');
       return;
     }
 
@@ -115,12 +116,11 @@ class _SetSpendingLimitScreenState extends ConsumerState<SetSpendingLimitScreen>
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(widget.existingLimit != null
-                ? 'Cập nhật hạn mức thành công!'
-                : 'Thiết lập hạn mức thành công!'),
-          ),
+        AppFeedback.showSuccess(
+          context,
+          widget.existingLimit != null
+              ? 'Cập nhật hạn mức thành công!'
+              : 'Thiết lập hạn mức thành công!',
         );
         Navigator.of(context).pop();
       }
@@ -174,9 +174,10 @@ class _SetSpendingLimitScreenState extends ConsumerState<SetSpendingLimitScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.existingLimit != null ? 'Chỉnh sửa hạn mức' : 'Thiết lập hạn mức'),
-        elevation: 0,
+      backgroundColor: AppTheme.surface2,
+      appBar: MockupHeader(
+        title: widget.existingLimit != null ? 'Chỉnh sửa hạn mức' : 'Thiết lập hạn mức',
+        onBack: () => Navigator.of(context).pop(),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),

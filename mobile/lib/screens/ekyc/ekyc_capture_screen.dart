@@ -111,7 +111,6 @@ class _EkycCaptureScreenState extends ConsumerState<EkycCaptureScreen> {
       appBar: MockupHeader(
         title: 'Định danh mẫu (eKYC)',
         onBack: () => Navigator.of(context).pop(),
-        rightAction: const MockupDotsAction(),
       ),
       body: SafeArea(
         child: Padding(

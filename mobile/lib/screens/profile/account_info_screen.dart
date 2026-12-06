@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../models/user.dart';
 import '../../providers/auth_provider.dart';
 import '../../repositories/user_repository.dart';
@@ -64,21 +65,13 @@ class _AccountInfoScreenState extends ConsumerState<AccountInfoScreen> {
           );
       await ref.read(authStateProvider.notifier).refreshProfile();
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          const SnackBar(content: Text('Đã cập nhật cài đặt bảo mật')),
-        );
+      AppFeedback.showSuccess(context, 'Đã cập nhật cài đặt bảo mật');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('Lỗi cập nhật: ${e.toString().replaceAll('Exception:', '').trim()}'),
-            backgroundColor: AppTheme.textDanger,
-          ),
-        );
+      AppFeedback.showError(
+        context,
+        'Lỗi cập nhật: ${e.toString().replaceAll('Exception:', '').trim()}',
+      );
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -115,8 +108,9 @@ class _AccountInfoScreenState extends ConsumerState<AccountInfoScreen> {
         title: 'Thông tin tài khoản',
         onBack: () => Navigator.of(context).pop(),
         rightAction: IconButton(
-          icon: const Icon(Icons.edit_outlined, size: 18, color: AppTheme.textAccent),
+          icon: const Icon(Icons.edit_outlined, size: 20, color: AppTheme.textAccent),
           tooltip: 'Chỉnh sửa hồ sơ',
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           onPressed: () => _showEditProfileSheet(user),
         ),
       ),
@@ -224,18 +218,18 @@ class _AccountInfoScreenState extends ConsumerState<AccountInfoScreen> {
                               ),
                             ),
                             const SizedBox(width: 6),
-                            InkWell(
-                              onTap: () {
+                            IconButton(
+                              tooltip: 'Sao chép mã tài khoản',
+                              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () {
                                 Clipboard.setData(ClipboardData(text: user.id));
-                                ScaffoldMessenger.of(context)
-                                  ..clearSnackBars()
-                                  ..showSnackBar(
-                                    const SnackBar(content: Text('Đã sao chép mã tài khoản')),
-                                  );
+                                AppFeedback.showSuccess(context, 'Đã sao chép mã tài khoản');
                               },
-                              child: const Icon(
+                              icon: const Icon(
                                 Icons.copy_rounded,
-                                size: 14,
+                                size: 18,
                                 color: AppTheme.textAccent,
                               ),
                             ),

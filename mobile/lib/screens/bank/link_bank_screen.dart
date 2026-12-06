@@ -9,6 +9,7 @@ import '../../models/bank_link_verify_response.dart';
 import '../../providers/bank_provider.dart';
 import '../../repositories/bank_repository.dart';
 import '../../repositories/challenge_repository.dart';
+import '../../widgets/mockup_widgets.dart';
 import '../../widgets/pin_verification_dialog.dart';
 
 class LinkBankScreen extends ConsumerStatefulWidget {
@@ -116,9 +117,10 @@ class _LinkBankScreenState extends ConsumerState<LinkBankScreen> {
     final supportedBanksAsync = ref.watch(supportedBanksProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Liên kết tài khoản ngân hàng'),
-        elevation: 0,
+      backgroundColor: AppTheme.surface2,
+      appBar: MockupHeader(
+        title: 'Liên kết ngân hàng',
+        onBack: () => Navigator.of(context).pop(),
       ),
       body: SafeArea(
         child: SingleChildScrollView(

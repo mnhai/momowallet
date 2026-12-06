@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
+import '../../core/utils/app_formatter.dart';
 import '../../providers/savings_provider.dart';
+import '../../widgets/currency_input_field.dart';
 import '../../widgets/mockup_widgets.dart';
 import '../../widgets/pin_verification_dialog.dart';
 
@@ -20,8 +21,6 @@ class _OpenTermDepositScreenState extends ConsumerState<OpenTermDepositScreen> {
   int _selectedTermIndex = 2; // Default 6 tháng (5,5%/năm)
   bool _isSubmitting = false;
 
-  final currencyFormatter = NumberFormat('#,###', 'vi_VN');
-
   final List<Map<String, String>> _terms = [
     {'months': '1 tháng', 'rate': '3,5%/năm', 'code': 'TERM_1M'},
     {'months': '3 tháng', 'rate': '4,5%/năm', 'code': 'TERM_3M'},
@@ -35,17 +34,12 @@ class _OpenTermDepositScreenState extends ConsumerState<OpenTermDepositScreen> {
     super.dispose();
   }
 
-  int get _parsedAmount {
-    final clean = _amountController.text.replaceAll('.', '').replaceAll(',', '').replaceAll('đ', '').trim();
-    return int.tryParse(clean) ?? 0;
-  }
+  int get _parsedAmount => parseVndAmount(_amountController.text);
 
   Future<void> _handleSubmit() async {
     final amount = _parsedAmount;
     if (amount < 100000) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Số tiền gửi tối thiểu là 100.000đ')),
-      );
+      AppFeedback.showError(context, 'Số tiền gửi tối thiểu là 100.000đ');
       return;
     }
 
@@ -54,7 +48,7 @@ class _OpenTermDepositScreenState extends ConsumerState<OpenTermDepositScreen> {
     final confirmed = await PinVerificationDialog.show(
       context,
       title: 'Xác thực mở sổ',
-      subtitle: 'Xác nhận mở sổ ${currencyFormatter.format(amount)}đ kỳ hạn ${selectedTerm["months"]}',
+      subtitle: 'Xác nhận mở sổ ${AppFormatter.vnd(amount)} kỳ hạn ${selectedTerm["months"]}',
       onConfirm: (pin) async {
         setState(() => _isSubmitting = true);
         try {
@@ -70,11 +64,9 @@ class _OpenTermDepositScreenState extends ConsumerState<OpenTermDepositScreen> {
     );
 
     if (confirmed == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Mở sổ tiết kiệm ${selectedTerm["months"]} thành công!'),
-          backgroundColor: AppTheme.textSuccess,
-        ),
+      AppFeedback.showSuccess(
+        context,
+        'Mở sổ tiết kiệm ${selectedTerm["months"]} thành công!',
       );
       Navigator.of(context).pop();
     }
@@ -87,7 +79,6 @@ class _OpenTermDepositScreenState extends ConsumerState<OpenTermDepositScreen> {
       appBar: MockupHeader(
         title: 'Mở sổ tiết kiệm',
         onBack: () => Navigator.of(context).pop(),
-        rightAction: const MockupDotsAction(),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -120,43 +111,15 @@ class _OpenTermDepositScreenState extends ConsumerState<OpenTermDepositScreen> {
 
               // Section 2: Số tiền gửi (.in)
               const MockupSectionTitle(title: 'Số tiền gửi'),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppTheme.surface2,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.borderStrong, width: 0.5),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _amountController,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
-                          color: AppTheme.textPrimary,
-                        ),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
-                          border: InputBorder.none,
-                          hintText: '0',
-                        ),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ),
-                    const Text('đ', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                  ],
-                ),
+              CurrencyInputField(
+                controller: _amountController,
+                onChanged: (_) => setState(() {}),
               ),
 
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               const Text(
                 'Tối thiểu 100.000đ',
-                style: TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
+                style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
               ),
 
               const SizedBox(height: 12),
@@ -208,8 +171,8 @@ class _OpenTermDepositScreenState extends ConsumerState<OpenTermDepositScreen> {
           Text(
             term['months']!,
             style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
               color: AppTheme.textPrimary,
             ),
           ),
@@ -217,8 +180,8 @@ class _OpenTermDepositScreenState extends ConsumerState<OpenTermDepositScreen> {
           Text(
             term['rate']!,
             style: TextStyle(
-              fontSize: 11,
-              color: isSelected ? AppTheme.fillAccent : AppTheme.textSecondary,
+              fontSize: 12,
+              color: isSelected ? AppTheme.textAccent : AppTheme.textSecondary,
               fontWeight: isSelected ? FontWeight.w500 : FontWeight.normal,
             ),
           ),

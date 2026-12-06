@@ -21,38 +21,43 @@ class MockupHeader extends StatelessWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(40);
+  Size get preferredSize => const Size.fromHeight(48);
 
   @override
   Widget build(BuildContext context) {
     return Container(
+      height: 48,
       color: AppTheme.surface2,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           if (leftIcon != null)
-            Semantics(
-              label: 'Quay lại',
-              button: true,
-              child: InkWell(
-                onTap: onBack ?? () => Navigator.of(context).maybePop(),
-                borderRadius: BorderRadius.circular(16),
-                child: Padding(
-                  padding: const EdgeInsets.all(4.0),
-                  child: Icon(leftIcon, size: 18, color: AppTheme.textSecondary),
+            Tooltip(
+              message: 'Quay lại',
+              child: Semantics(
+                label: 'Quay lại',
+                button: true,
+                child: InkWell(
+                  onTap: onBack ?? () => Navigator.of(context).maybePop(),
+                  borderRadius: BorderRadius.circular(22),
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(leftIcon, size: 21, color: AppTheme.textSecondary),
+                  ),
                 ),
               ),
             )
           else
-            const SizedBox(width: 26),
+            const SizedBox(width: 44),
           Expanded(
             child: Text(
               title,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
                 color: AppTheme.textPrimary,
               ),
               overflow: TextOverflow.ellipsis,
@@ -61,14 +66,14 @@ class MockupHeader extends StatelessWidget implements PreferredSizeWidget {
           if (rightAction != null)
             rightAction!
           else
-            const SizedBox(width: 26),
+            const SizedBox(width: 44),
         ],
       ),
     );
   }
 }
 
-/// Standard Card (.cd): background surface1, radius 10px, padding 8px 10px, border 0.5px
+/// Standard Card (.cd): background surface1, radius 10px, padding 10px 12px, border 0.5px
 class MockupCard extends StatelessWidget {
   final Widget child;
   final bool isSelected;
@@ -80,7 +85,7 @@ class MockupCard extends StatelessWidget {
     required this.child,
     this.isSelected = false,
     this.onTap,
-    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
   });
 
   @override
@@ -117,7 +122,7 @@ class MockupHeroCard extends StatelessWidget {
   const MockupHeroCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(12),
+    this.padding = const EdgeInsets.all(14),
   });
 
   @override
@@ -161,14 +166,15 @@ class MockupPrimaryButton extends StatelessWidget {
           backgroundColor: AppTheme.fillAccent,
           foregroundColor: AppTheme.onAccent,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          minimumSize: const Size(double.infinity, 46),
+          padding: const EdgeInsets.symmetric(vertical: 11),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+          textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
         ),
         child: isLoading
             ? const SizedBox(
-                width: 14,
-                height: 14,
+                width: 16,
+                height: 16,
                 child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
               )
             : Row(
@@ -176,7 +182,7 @@ class MockupPrimaryButton extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (icon != null) ...[
-                    Icon(icon, size: 15, color: Colors.white),
+                    Icon(icon, size: 17, color: Colors.white),
                     const SizedBox(width: 6),
                   ],
                   Text(label),
@@ -187,7 +193,7 @@ class MockupPrimaryButton extends StatelessWidget {
   }
 }
 
-/// Secondary Button (.b2): borderStrong, radius 8px, padding 7px
+/// Secondary Button (.b2): borderStrong, radius 8px
 class MockupSecondaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -208,17 +214,18 @@ class MockupSecondaryButton extends StatelessWidget {
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           foregroundColor: AppTheme.textPrimary,
-          padding: const EdgeInsets.symmetric(vertical: 7),
+          minimumSize: const Size(double.infinity, 44),
+          padding: const EdgeInsets.symmetric(vertical: 10),
           side: const BorderSide(color: AppTheme.borderStrong, width: 0.5),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
+          textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 14, color: AppTheme.textSecondary),
+              Icon(icon, size: 16, color: AppTheme.textSecondary),
               const SizedBox(width: 5),
             ],
             Text(label),
@@ -267,7 +274,7 @@ class MockupStatusPill extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(999),
@@ -275,7 +282,7 @@ class MockupStatusPill extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 10,
+          fontSize: 11.5,
           fontWeight: FontWeight.w500,
           color: fg,
         ),
@@ -303,42 +310,50 @@ class MockupListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final row = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6.0),
-      child: Row(
-        children: [
-          Container(
-            width: 26,
-            height: 26,
-            decoration: const BoxDecoration(
-              color: AppTheme.bgAccent,
-              shape: BoxShape.circle,
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10.0),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: const BoxDecoration(
+                color: AppTheme.bgAccent,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 17, color: AppTheme.textAccent),
             ),
-            child: Icon(icon, size: 14, color: AppTheme.textAccent),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(fontSize: 12, color: AppTheme.textPrimary),
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 1),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
                   Text(
-                    subtitle!,
-                    style: const TextStyle(fontSize: 10.5, color: AppTheme.textSecondary),
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.textPrimary,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          if (trailing != null) trailing!,
-        ],
+            if (trailing != null) trailing!,
+          ],
+        ),
       ),
     );
 
@@ -380,7 +395,7 @@ class MockupProgressBar extends StatelessWidget {
     return Container(
       height: 6,
       decoration: BoxDecoration(
-        color: AppTheme.borderStrong.withOpacity(0.15),
+        color: AppTheme.borderStrong.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(3),
       ),
       child: LayoutBuilder(
@@ -417,25 +432,34 @@ class MockupChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-        decoration: BoxDecoration(
-          color: isSelected ? AppTheme.fillAccent : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: isSelected ? Colors.transparent : AppTheme.borderStrong,
-            width: 0.5,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: isSelected ? FontWeight.w500 : FontWeight.normal,
-            color: isSelected ? AppTheme.onAccent : AppTheme.textPrimary,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 36),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isSelected ? AppTheme.fillAccent : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: isSelected ? Colors.transparent : AppTheme.borderStrong,
+                width: 0.5,
+              ),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: isSelected ? FontWeight.w500 : FontWeight.normal,
+                color: isSelected ? AppTheme.onAccent : AppTheme.textPrimary,
+              ),
+            ),
           ),
         ),
       ),
@@ -448,13 +472,14 @@ Widget mockupKeyValue(String label, String value, {bool isEmphasized = false}) {
   return Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
-      Text(label, style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+      Text(label, style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
       Text(
         value,
         style: TextStyle(
-          fontSize: 12,
-          fontWeight: isEmphasized ? FontWeight.w500 : FontWeight.normal,
+          fontSize: 13.5,
+          fontWeight: isEmphasized ? FontWeight.w600 : FontWeight.w500,
           color: AppTheme.textPrimary,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     ],
@@ -464,19 +489,19 @@ Widget mockupKeyValue(String label, String value, {bool isEmphasized = false}) {
 /// Warning notice banner (.warn)
 Widget mockupWarningBanner(String text) {
   return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
     decoration: BoxDecoration(
       color: AppTheme.bgWarning,
       borderRadius: BorderRadius.circular(8),
     ),
     child: Row(
       children: [
-        const Icon(Icons.warning_amber_rounded, size: 16, color: AppTheme.textWarning),
-        const SizedBox(width: 6),
+        const Icon(Icons.warning_amber_rounded, size: 18, color: AppTheme.textWarning),
+        const SizedBox(width: 8),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(fontSize: 11, color: AppTheme.textWarning),
+            style: const TextStyle(fontSize: 12.5, color: AppTheme.textWarning),
           ),
         ),
       ],
@@ -484,23 +509,31 @@ Widget mockupWarningBanner(String text) {
   );
 }
 
-/// 3 dots action icon for header
+/// 3 dots action icon for header (renders spacer if no handler is attached)
 class MockupDotsAction extends StatelessWidget {
   final VoidCallback? onTap;
+  final String tooltip;
 
-  const MockupDotsAction({super.key, this.onTap});
+  const MockupDotsAction({super.key, this.onTap, this.tooltip = 'Tùy chọn'});
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Tùy chọn',
-      button: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: const Padding(
-          padding: EdgeInsets.all(4.0),
-          child: Icon(Icons.more_horiz, size: 18, color: AppTheme.textSecondary),
+    if (onTap == null) {
+      return const SizedBox(width: 44, height: 44);
+    }
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        label: tooltip,
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(22),
+          child: const SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(Icons.more_horiz, size: 21, color: AppTheme.textSecondary),
+          ),
         ),
       ),
     );
@@ -517,15 +550,15 @@ class MockupSectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 4),
+      padding: const EdgeInsets.only(top: 8, bottom: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
             title,
             style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
               color: AppTheme.textSecondary,
             ),
           ),
@@ -569,7 +602,7 @@ class MockupTextField extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: AppTheme.surface2,
           borderRadius: BorderRadius.circular(8),
@@ -589,13 +622,18 @@ class MockupTextField extends StatelessWidget {
                       keyboardType: keyboardType,
                       readOnly: readOnly,
                       onChanged: onChanged,
-                      style: const TextStyle(fontSize: 12, color: AppTheme.textPrimary),
+                      style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
                       decoration: InputDecoration(
                         isDense: true,
                         contentPadding: EdgeInsets.zero,
                         border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                        errorBorder: InputBorder.none,
+                        focusedErrorBorder: InputBorder.none,
                         hintText: hint,
-                        hintStyle: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                        hintStyle: const TextStyle(fontSize: 13.5, color: AppTheme.textMuted),
                       ),
                     )
                   : Column(
@@ -605,11 +643,11 @@ class MockupTextField extends StatelessWidget {
                         if (label != null)
                           Text(
                             label!,
-                            style: const TextStyle(fontSize: 10, color: AppTheme.textMuted),
+                            style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
                           ),
                         Text(
                           hint ?? '',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.textPrimary),
+                          style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
                         ),
                       ],
                     ),

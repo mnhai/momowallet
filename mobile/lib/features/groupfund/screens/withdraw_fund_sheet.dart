@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/utils/app_feedback.dart';
+import '../../../core/utils/app_formatter.dart';
 import '../models/group_fund_model.dart';
 import '../providers/group_fund_provider.dart';
 
@@ -36,30 +38,22 @@ class _WithdrawFundSheetState extends ConsumerState<WithdrawFundSheet> {
     final amount = int.tryParse(amountText);
 
     if (amount == null || amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng nhập số tiền rút hợp lệ')),
-      );
+      AppFeedback.showError(context, 'Vui lòng nhập số tiền rút hợp lệ');
       return;
     }
 
     if (amount > widget.fund.balance) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Số tiền rút vượt quá số dư quỹ (${_currencyFormat.format(widget.fund.balance)})',
-          ),
-        ),
+      AppFeedback.showError(
+        context,
+        'Số tiền rút vượt quá số dư quỹ (${AppFormatter.vnd(widget.fund.balance)})',
       );
       return;
     }
 
     if (widget.fund.maxWithdrawPerTxn != null && amount > widget.fund.maxWithdrawPerTxn!) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Vượt quá hạn mức rút mỗi lần (${_currencyFormat.format(widget.fund.maxWithdrawPerTxn)})',
-          ),
-        ),
+      AppFeedback.showError(
+        context,
+        'Vượt quá hạn mức rút mỗi lần (${AppFormatter.vnd(widget.fund.maxWithdrawPerTxn!)})',
       );
       return;
     }
@@ -75,20 +69,14 @@ class _WithdrawFundSheetState extends ConsumerState<WithdrawFundSheet> {
 
       if (mounted) {
         Navigator.pop(context, true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Rút ${_currencyFormat.format(amount)} về Ví chính thành công (BR-22)!',
-            ),
-            backgroundColor: Colors.green,
-          ),
+        AppFeedback.showSuccess(
+          context,
+          'Rút ${AppFormatter.vnd(amount)} về Ví chính thành công (BR-22)!',
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi rút tiền: $e'), backgroundColor: Colors.red),
-        );
+        AppFeedback.showError(context, 'Lỗi rút tiền: $e');
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -126,7 +114,7 @@ class _WithdrawFundSheetState extends ConsumerState<WithdrawFundSheet> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.amber.withOpacity(0.12),
+              color: Colors.amber.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.amber.shade300),
             ),

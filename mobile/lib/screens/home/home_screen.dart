@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_formatter.dart';
 import '../../features/expense/providers/expense_provider.dart';
 import '../../features/expense/screens/spending_stats_screen.dart';
 import '../../features/notification/providers/notification_provider.dart';
@@ -11,6 +12,7 @@ import '../../models/transaction.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../providers/wallet_provider.dart';
+import '../../widgets/skeleton_widgets.dart';
 import '../transaction/transaction_detail_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -24,6 +26,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _currentTabIndex = 0;
   int _historyFilterIndex = 0; // 0: Tất cả, 1: Chuyển, 2: Nạp, 3: Rút
   String _historyStatusFilter = 'ALL'; // ALL, SUCCESS, PENDING, FAILED
+  final _historySearchController = TextEditingController();
+  String _historySearchQuery = '';
 
   @override
   void initState() {
@@ -32,6 +36,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ref.read(walletProvider.notifier).fetchWallet();
       ref.read(transactionsProvider.notifier).fetchTransactions();
     });
+  }
+
+  @override
+  void dispose() {
+    _historySearchController.dispose();
+    super.dispose();
   }
 
   Future<void> _refreshHomeData() async {
@@ -57,10 +67,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
-  String _formatCurrency(int amount) {
-    final formatter = NumberFormat('#,###', 'vi_VN');
-    return '${formatter.format(amount)}đ';
-  }
+  String _formatCurrency(int amount) => AppFormatter.vnd(amount);
 
   void _handleLogout() {
     showDialog(
@@ -151,7 +158,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onRefresh: _refreshHomeData,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -159,8 +166,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             Row(
               children: [
                 Container(
-                  width: 32,
-                  height: 32,
+                  width: 36,
+                  height: 36,
                   decoration: const BoxDecoration(
                     color: AppTheme.bgAccent,
                     shape: BoxShape.circle,
@@ -169,27 +176,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: Text(
                       nameInitials,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.bold,
                         color: AppTheme.textAccent,
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
                         'Xin chào',
-                        style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                        style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                       ),
                       Text(
                         user?.fullName ?? 'Người dùng',
                         style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
                           color: AppTheme.textPrimary,
                         ),
                         overflow: TextOverflow.ellipsis,
@@ -209,7 +216,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 color: AppTheme.fillAccent,
                 borderRadius: BorderRadius.circular(12),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -219,50 +226,52 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       const Text(
                         'Số dư ví',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 13,
                           color: AppTheme.onAccent,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                      Semantics(
-                        label: isVisible ? 'Ẩn số dư' : 'Hiện số dư',
-                        button: true,
-                        child: InkWell(
-                          onTap: () {
-                            ref.read(isBalanceVisibleProvider.notifier).state = !isVisible;
-                          },
-                          child: Icon(
-                            isVisible ? Icons.visibility : Icons.visibility_off,
-                            size: 18,
-                            color: AppTheme.onAccent,
-                          ),
+                      IconButton(
+                        tooltip: isVisible ? 'Ẩn số dư' : 'Hiện số dư',
+                        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          ref.read(isBalanceVisibleProvider.notifier).state = !isVisible;
+                        },
+                        icon: Icon(
+                          isVisible ? Icons.visibility : Icons.visibility_off,
+                          size: 20,
+                          color: AppTheme.onAccent,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   Text(
                     isVisible ? _formatCurrency(wallet?.availableBalance ?? 0) : '******** đ',
                     style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w500,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.onAccent,
+                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Hạn mức chuyển còn ${_formatCurrency(remainingDailyTransfer)}/ngày',
                     style: const TextStyle(
-                      fontSize: 11,
-                      color: Colors.white70,
+                      fontSize: 12,
+                      color: AppTheme.onAccentMuted,
                     ),
                   ),
                 ],
               ),
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
-            // Quick Actions (.g4): Chuyển, Nạp, Rút, Thanh toán
+            // Quick Actions (.g4): Chuyển, Nạp, Rút, Ngân hàng
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
@@ -282,14 +291,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   onTap: () => _openRouteAndRefresh('/withdraw'),
                 ),
                 _buildG4ActionItem(
-                  icon: Icons.credit_card_rounded,
-                  label: 'Thanh toán',
-                  onTap: () => _openRouteAndRefresh('/bnpl'),
+                  icon: Icons.account_balance_outlined,
+                  label: 'Ngân hàng',
+                  onTap: () => _openRouteAndRefresh('/banks'),
                 ),
               ],
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
             // Services Grid (.g4 3 columns): Tiết kiệm, Quỹ nhóm, Trả sau (.cd)
             Row(
@@ -301,7 +310,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     onTap: () => _openRouteAndRefresh('/savings'),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Expanded(
                   child: _buildServiceCard(
                     icon: Icons.groups_outlined,
@@ -309,7 +318,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     onTap: () => _openRouteAndRefresh('/group-funds'),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Expanded(
                   child: _buildServiceCard(
                     icon: Icons.access_time_rounded,
@@ -328,18 +337,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               children: [
                 const Text(
                   'Gần đây',
-                  style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textSecondary,
+                  ),
                 ),
-                InkWell(
-                  onTap: () => setState(() => _currentTabIndex = 1),
-                  child: const Text(
-                    'Xem tất cả',
-                    style: TextStyle(fontSize: 11, color: AppTheme.textAccent),
+                Semantics(
+                  button: true,
+                  label: 'Xem tất cả lịch sử giao dịch',
+                  child: InkWell(
+                    onTap: () => setState(() => _currentTabIndex = 1),
+                    borderRadius: BorderRadius.circular(8),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                      child: Text(
+                        'Xem tất cả',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: AppTheme.textAccent,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
 
             // Danh sách giao dịch gần đây (.rw)
             _buildRecentTransactionsList(),
@@ -356,24 +381,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         child: Column(
           children: [
             Container(
-              width: 32,
-              height: 32,
-              margin: const EdgeInsets.only(bottom: 4),
+              width: 44,
+              height: 44,
+              margin: const EdgeInsets.only(bottom: 5),
               decoration: const BoxDecoration(
                 color: AppTheme.bgAccent,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 16, color: AppTheme.textAccent),
+              child: Icon(icon, size: 20, color: AppTheme.textAccent),
             ),
             Text(
               label,
-              style: const TextStyle(fontSize: 11, color: AppTheme.textPrimary),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.textPrimary,
+              ),
             ),
           ],
         ),
@@ -390,7 +419,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           color: AppTheme.surface1,
           borderRadius: BorderRadius.circular(10),
@@ -398,11 +427,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
         child: Column(
           children: [
-            Icon(icon, size: 20, color: AppTheme.textPrimary),
-            const SizedBox(height: 4),
+            Icon(icon, size: 22, color: AppTheme.textPrimary),
+            const SizedBox(height: 5),
             Text(
               label,
-              style: const TextStyle(fontSize: 11.5, color: AppTheme.textPrimary),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.textPrimary,
+              ),
             ),
           ],
         ),
@@ -414,16 +447,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final txState = ref.watch(transactionsProvider);
 
     if (txState.isLoading && txState.transactions.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(16.0),
-          child: SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      );
+      return const SkeletonListCard(itemCount: 4);
     }
 
     if (txState.transactions.isEmpty) {
@@ -473,20 +497,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   String _titleForTransaction(TransactionModel tx) {
-    final name = tx.counterpartyInfo?.name;
-    if (name != null && name.trim().isNotEmpty) return name;
     final bank = tx.counterpartyInfo?.bankName;
-    if (bank != null && bank.trim().isNotEmpty) return bank;
-    if (tx.note != null && tx.note!.trim().isNotEmpty) return tx.note!;
     switch (tx.type.toUpperCase()) {
-      case 'TRANSFER':
-        return 'Chuyển tiền ví';
       case 'TOPUP':
-        return 'Nạp tiền vào ví';
+        return (bank != null && bank.trim().isNotEmpty)
+            ? 'Nạp tiền · ${bank.trim()}'
+            : 'Nạp tiền vào ví';
       case 'WITHDRAW':
-        return 'Rút tiền về ngân hàng';
+        return (bank != null && bank.trim().isNotEmpty)
+            ? 'Rút tiền · ${bank.trim()}'
+            : 'Rút tiền về ngân hàng';
+      case 'TERM_DEPOSIT_OPEN':
+        return 'Mở sổ tiết kiệm';
+      case 'TERM_DEPOSIT_SETTLE':
+        return 'Rút / tất toán tiết kiệm';
+      case 'TAILOC_DEPOSIT':
+        return 'Gửi Ví Tài Lộc';
+      case 'TAILOC_WITHDRAW':
+        return 'Rút Ví Tài Lộc';
+      case 'GROUP_CONTRIBUTE':
+        return 'Nạp quỹ nhóm';
+      case 'GROUP_WITHDRAW':
+        return 'Rút quỹ nhóm';
+      case 'BNPL_REPAYMENT':
+        return 'Trả nợ Ví trả sau';
+      case 'TRANSFER':
       default:
-        return tx.type;
+        final name = tx.counterpartyInfo?.name;
+        if (name != null && name.trim().isNotEmpty) return name;
+        if (bank != null && bank.trim().isNotEmpty) return bank;
+        if (tx.note != null && tx.note!.trim().isNotEmpty) return tx.note!;
+        return tx.type.toUpperCase() == 'TRANSFER' ? 'Chuyển tiền ví' : tx.type;
     }
   }
 
@@ -496,6 +537,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         return Icons.south_west_rounded;
       case 'WITHDRAW':
         return Icons.account_balance_rounded;
+      case 'TERM_DEPOSIT_OPEN':
+      case 'TERM_DEPOSIT_SETTLE':
+      case 'TAILOC_DEPOSIT':
+      case 'TAILOC_WITHDRAW':
+        return Icons.savings_outlined;
+      case 'GROUP_CONTRIBUTE':
+      case 'GROUP_WITHDRAW':
+        return Icons.groups_outlined;
+      case 'BNPL_REPAYMENT':
+        return Icons.credit_score_outlined;
       case 'TRANSFER':
       default:
         return Icons.north_east_rounded;
@@ -510,6 +561,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         return 'Nạp tiền';
       case 'WITHDRAW':
         return 'Rút tiền';
+      case 'TERM_DEPOSIT_OPEN':
+        return 'Mở tiết kiệm';
+      case 'TERM_DEPOSIT_SETTLE':
+        return 'Rút tiết kiệm';
+      case 'TAILOC_DEPOSIT':
+        return 'Gửi Tài Lộc';
+      case 'TAILOC_WITHDRAW':
+        return 'Rút Tài Lộc';
+      case 'GROUP_CONTRIBUTE':
+        return 'Nạp quỹ nhóm';
+      case 'GROUP_WITHDRAW':
+        return 'Rút quỹ nhóm';
+      case 'BNPL_REPAYMENT':
+        return 'Trả nợ BNPL';
       default:
         return type;
     }
@@ -608,22 +673,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
         decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: AppTheme.border, width: 0.5)),
         ),
         child: Row(
           children: [
             Container(
-              width: 28,
-              height: 28,
+              width: 34,
+              height: 34,
               decoration: const BoxDecoration(
                 color: AppTheme.bgAccent,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 14, color: AppTheme.textAccent),
+              child: Icon(icon, size: 17, color: AppTheme.textAccent),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -631,20 +696,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   Text(
                     title,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 14,
                       fontWeight: FontWeight.w500,
                       color: AppTheme.textPrimary,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Row(
                     children: [
                       if (categoryName != null && categoryName.isNotEmpty)
                         Container(
-                          constraints: const BoxConstraints(maxWidth: 110),
-                          margin: const EdgeInsets.only(right: 5),
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          constraints: const BoxConstraints(maxWidth: 115),
+                          margin: const EdgeInsets.only(right: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: AppTheme.bgAccent,
                             borderRadius: BorderRadius.circular(99),
@@ -654,7 +719,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 9,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w500,
                               color: AppTheme.textAccent,
                             ),
@@ -662,35 +727,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       if (isPending)
                         Container(
-                          margin: const EdgeInsets.only(right: 5),
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                          margin: const EdgeInsets.only(right: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: AppTheme.bgWarning,
                             borderRadius: BorderRadius.circular(99),
                           ),
                           child: const Text(
                             'Đang xử lý',
-                            style: TextStyle(fontSize: 9, color: AppTheme.textWarning),
+                            style: TextStyle(fontSize: 10.5, color: AppTheme.textWarning),
                           ),
                         )
                       else if (isFailed)
                         Container(
-                          margin: const EdgeInsets.only(right: 5),
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                          margin: const EdgeInsets.only(right: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: AppTheme.bgDanger,
                             borderRadius: BorderRadius.circular(99),
                           ),
                           child: const Text(
                             'Thất bại',
-                            style: TextStyle(fontSize: 9, color: AppTheme.textDanger),
+                            style: TextStyle(fontSize: 10.5, color: AppTheme.textDanger),
                           ),
                         ),
                       Flexible(
                         child: Text(
                           time,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
+                          style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
                         ),
                       ),
                     ],
@@ -702,13 +767,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             Text(
               amountText,
               style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
                 color: isPositive ? AppTheme.textSuccess : AppTheme.textPrimary,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.chevron_right_rounded, size: 14, color: AppTheme.textMuted),
+            const Icon(Icons.chevron_right_rounded, size: 16, color: AppTheme.textMuted),
           ],
         ),
       ),
@@ -723,12 +789,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     final baseList = txState.transactions;
     final targetType = chipTypes[_historyFilterIndex];
+    final normalizedQuery = _historySearchQuery.trim().toLowerCase();
     final filtered = baseList.where((tx) {
       if (targetType != null && tx.type.toUpperCase() != targetType) {
         return false;
       }
       if (_historyStatusFilter != 'ALL' && tx.status.toUpperCase() != _historyStatusFilter) {
         return false;
+      }
+      if (normalizedQuery.isNotEmpty) {
+        final searchable = [
+          _titleForTransaction(tx),
+          tx.code,
+          tx.note ?? '',
+          tx.counterpartyInfo?.name ?? '',
+          tx.counterpartyInfo?.bankName ?? '',
+          tx.category?.nameVi ?? '',
+        ].join(' ').toLowerCase();
+        if (!searchable.contains(normalizedQuery)) {
+          return false;
+        }
       }
       return true;
     }).toList();
@@ -749,10 +829,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const SizedBox(width: 32),
+              const SizedBox(width: 44),
               const Text(
                 'Lịch sử',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textPrimary,
+                ),
               ),
               Stack(
                 clipBehavior: Clip.none,
@@ -760,11 +844,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   IconButton(
                     icon: Icon(
                       Icons.filter_list,
-                      size: 18,
+                      size: 21,
                       color: _historyStatusFilter != 'ALL'
                           ? AppTheme.textAccent
                           : AppTheme.textSecondary,
                     ),
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                     onPressed: _showStatusFilterSheet,
                     tooltip: 'Lọc theo trạng thái',
                   ),
@@ -788,6 +873,55 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
           const SizedBox(height: 6),
 
+          // Ô tìm kiếm giao dịch
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            decoration: BoxDecoration(
+              color: AppTheme.surface2,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppTheme.borderStrong, width: 0.5),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.search, size: 18, color: AppTheme.textMuted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _historySearchController,
+                    onChanged: (value) => setState(() => _historySearchQuery = value),
+                    style: const TextStyle(fontSize: 13.5, color: AppTheme.textPrimary),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(vertical: 9),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      hintText: 'Tìm tên, mã GD, ghi chú...',
+                      hintStyle: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                    ),
+                  ),
+                ),
+                if (_historySearchQuery.isNotEmpty)
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 17, color: AppTheme.textSecondary),
+                    tooltip: 'Xóa tìm kiếm',
+                    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      _historySearchController.clear();
+                      setState(() => _historySearchQuery = '');
+                    },
+                  ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
           // Chips filter (.ch, .sel)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -799,22 +933,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: InkWell(
                     onTap: () => setState(() => _historyFilterIndex = entry.key),
                     borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: isSelected ? AppTheme.fillAccent : Colors.transparent,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: isSelected ? Colors.transparent : AppTheme.borderStrong,
-                          width: 0.5,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 36),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isSelected ? AppTheme.fillAccent : Colors.transparent,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: isSelected ? Colors.transparent : AppTheme.borderStrong,
+                            width: 0.5,
+                          ),
                         ),
-                      ),
-                      child: Text(
-                        entry.value,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
-                          color: isSelected ? AppTheme.onAccent : AppTheme.textPrimary,
+                        child: Text(
+                          entry.value,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
+                            color: isSelected ? AppTheme.onAccent : AppTheme.textPrimary,
+                          ),
                         ),
                       ),
                     ),
@@ -832,8 +970,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onRefresh: () async {
                 await ref.read(transactionsProvider.notifier).fetchTransactions();
               },
-              child: txState.isLoading
-                  ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+              child: txState.isLoading && filtered.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.only(top: 4),
+                      child: SingleChildScrollView(
+                        child: SkeletonListCard(itemCount: 4),
+                      ),
+                    )
                   : filtered.isEmpty
                       ? ListView(
                           children: [
@@ -850,19 +993,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                               ),
                             ),
-                            if (_historyFilterIndex != 0 || _historyStatusFilter != 'ALL') ...[
+                            if (_historyFilterIndex != 0 ||
+                                _historyStatusFilter != 'ALL' ||
+                                _historySearchQuery.trim().isNotEmpty) ...[
                               const SizedBox(height: 10),
                               Center(
                                 child: TextButton(
                                   onPressed: () {
+                                    _historySearchController.clear();
                                     setState(() {
                                       _historyFilterIndex = 0;
                                       _historyStatusFilter = 'ALL';
+                                      _historySearchQuery = '';
                                     });
                                   },
                                   child: const Text(
                                     'Xóa bộ lọc',
-                                    style: TextStyle(fontSize: 12, color: AppTheme.textAccent),
+                                    style: TextStyle(fontSize: 12.5, color: AppTheme.textAccent),
                                   ),
                                 ),
                               ),
@@ -877,8 +1024,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 child: Text(
                                   group.key,
                                   style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
                                     color: AppTheme.textSecondary,
                                   ),
                                 ),
@@ -1160,8 +1307,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
             child: Icon(icon, size: 16, color: AppTheme.textAccent),
           ),
-          title: Text(title, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500)),
-          subtitle: Text(subtitle, style: const TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+          title: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+          subtitle: Text(subtitle, style: const TextStyle(fontSize: 12, color: AppTheme.textMuted)),
           trailing: const Icon(Icons.chevron_right, size: 18, color: AppTheme.textMuted),
           onTap: onTap,
         ),
@@ -1210,15 +1357,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             Icon(
               isSelected ? selectedIcon : unselectedIcon,
-              size: 20,
+              size: 22,
               color: isSelected ? AppTheme.textAccent : AppTheme.textMuted,
             ),
             const SizedBox(height: 2),
             Text(
               label,
               style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: isSelected ? FontWeight.w500 : FontWeight.normal,
+                fontSize: 11.5,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                 color: isSelected ? AppTheme.textAccent : AppTheme.textMuted,
               ),
             ),

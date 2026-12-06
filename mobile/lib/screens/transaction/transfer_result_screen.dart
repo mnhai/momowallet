@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_formatter.dart';
 import '../../models/transaction.dart';
 import '../../widgets/mockup_widgets.dart';
 import 'transaction_detail_screen.dart';
@@ -26,10 +27,7 @@ class TransferResultScreen extends StatelessWidget {
     this.transactionCode = 'TX261110K7Q2M9XA',
   });
 
-  String _formatCurrency(int val) {
-    final formatter = NumberFormat('#,###', 'vi_VN');
-    return '${formatter.format(val)}đ';
-  }
+  String _formatCurrency(int val) => AppFormatter.vnd(val);
 
   TransactionModel _buildEffectiveTransaction() {
     if (transaction != null) return transaction!;

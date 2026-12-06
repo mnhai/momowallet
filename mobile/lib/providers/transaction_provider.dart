@@ -37,12 +37,25 @@ final transactionsProvider = StateNotifierProvider<TransactionListNotifier, Tran
 class TransactionListNotifier extends StateNotifier<TransactionListState> {
   final TransactionRepository _repository;
   final Ref _ref;
+  Future<void>? _inFlightFetch;
 
   TransactionListNotifier(this._repository, this._ref) : super(const TransactionListState()) {
     fetchTransactions();
   }
 
-  Future<void> fetchTransactions() async {
+  Future<void> fetchTransactions() {
+    if (_inFlightFetch != null) return _inFlightFetch!;
+    final future = _doFetchTransactions();
+    _inFlightFetch = future;
+    future.whenComplete(() {
+      if (identical(_inFlightFetch, future)) {
+        _inFlightFetch = null;
+      }
+    });
+    return future;
+  }
+
+  Future<void> _doFetchTransactions() async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final list = await _repository.getTransactions();
