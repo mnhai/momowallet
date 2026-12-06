@@ -2,24 +2,48 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/theme/app_theme.dart';
+import '../../../widgets/mockup_widgets.dart';
 import '../models/bnpl_debt_model.dart';
 import '../providers/bnpl_provider.dart';
 
 class BnplDebtsScreen extends ConsumerWidget {
   const BnplDebtsScreen({super.key});
 
+  String _serviceLabel(String? code) {
+    switch (code) {
+      case 'INTERNAL_TRANSFER':
+        return 'Chuyển tiền ví nội bộ';
+      case 'EVN_ELECTRICITY':
+        return 'Thanh toán tiền điện EVN';
+      case 'PHONE_TOPUP':
+        return 'Nạp thẻ điện thoại';
+      case 'WATER_BILL':
+        return 'Thanh toán tiền nước';
+      case 'INTERNET_BILL':
+        return 'Thanh toán cước Internet';
+      default:
+        return code ?? 'Giao dịch BNPL';
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final debtsAsync = ref.watch(bnplDebtsProvider);
-    final currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: 'đ');
+    final currencyFormat = NumberFormat('#,###', 'vi_VN');
     final dateFormat = DateFormat('dd/MM/yyyy');
 
     return DefaultTabController(
       length: 3,
       child: Scaffold(
+        backgroundColor: AppTheme.surface2,
         appBar: AppBar(
-          title: const Text('Danh Sách Khoản Nợ'),
+          backgroundColor: AppTheme.surface2,
+          title: const Text('Danh sách khoản nợ'),
           bottom: const TabBar(
+            labelColor: AppTheme.textAccent,
+            unselectedLabelColor: AppTheme.textSecondary,
+            indicatorColor: AppTheme.fillAccent,
             tabs: [
               Tab(text: 'Trong hạn'),
               Tab(text: 'Quá hạn'),
@@ -32,122 +56,176 @@ class BnplDebtsScreen extends ConsumerWidget {
             final now = DateTime.now();
             final today = DateTime(now.year, now.month, now.day);
 
-            final activeDebts = debts.where((d) =>
-                !d.isPaid &&
-                d.status != 'OVERDUE' &&
-                !d.isOverdue &&
-                !d.dueDate.isBefore(today)).toList();
+            final activeDebts = debts
+                .where((d) =>
+                    !d.isPaid &&
+                    d.status != 'OVERDUE' &&
+                    !d.isOverdue &&
+                    !d.dueDate.isBefore(today))
+                .toList();
 
-            final overdueDebts = debts.where((d) =>
-                !d.isPaid &&
-                (d.status == 'OVERDUE' || d.isOverdue || d.dueDate.isBefore(today))).toList();
+            final overdueDebts = debts
+                .where((d) =>
+                    !d.isPaid &&
+                    (d.status == 'OVERDUE' || d.isOverdue || d.dueDate.isBefore(today)))
+                .toList();
 
             final paidDebts = debts.where((d) => d.isPaid).toList();
 
             return TabBarView(
               children: [
-                _buildDebtList(activeDebts, currencyFormat, dateFormat, 'Không có khoản nợ trong hạn'),
-                _buildDebtList(overdueDebts, currencyFormat, dateFormat, 'Không có khoản nợ quá hạn 🎉', isOverdueTab: true),
-                _buildDebtList(paidDebts, currencyFormat, dateFormat, 'Chưa có khoản nợ nào đã tất toán'),
+                _buildDebtList(
+                  ref,
+                  activeDebts,
+                  currencyFormat,
+                  dateFormat,
+                  'Không có khoản nợ trong hạn',
+                ),
+                _buildDebtList(
+                  ref,
+                  overdueDebts,
+                  currencyFormat,
+                  dateFormat,
+                  'Không có khoản nợ quá hạn',
+                  isOverdueTab: true,
+                ),
+                _buildDebtList(
+                  ref,
+                  paidDebts,
+                  currencyFormat,
+                  dateFormat,
+                  'Chưa có khoản nợ nào đã tất toán',
+                ),
               ],
             );
           },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (err, _) => Center(child: Text('Lỗi tải danh sách nợ: $err')),
+          loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          error: (err, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Không thể tải danh sách khoản nợ.',
+                    style: TextStyle(fontSize: 12.5, color: AppTheme.textDanger),
+                  ),
+                  const SizedBox(height: 10),
+                  MockupSecondaryButton(
+                    label: 'Thử lại',
+                    onPressed: () => ref.invalidate(bnplDebtsProvider),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 
   Widget _buildDebtList(
+    WidgetRef ref,
     List<BnplDebtModel> list,
     NumberFormat curFmt,
     DateFormat dateFmt,
     String emptyMessage, {
     bool isOverdueTab = false,
   }) {
-    if (list.isEmpty) {
-      return Center(
-        child: Text(emptyMessage, style: const TextStyle(color: Colors.grey)),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: list.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final debt = list[index];
-
-        return Card(
-          elevation: 1,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: isOverdueTab ? const BorderSide(color: Colors.red, width: 1) : BorderSide.none,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(bnplDebtsProvider);
+      },
+      child: list.isEmpty
+          ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      debt.serviceCode ?? 'Dịch vụ',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                    ),
-                    Text(
-                      curFmt.format(debt.totalRemaining),
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: isOverdueTab ? Colors.red : Colors.blue.shade800,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Gốc ban đầu: ${curFmt.format(debt.originalAmount)}',
-                      style: const TextStyle(color: Colors.grey, fontSize: 13),
-                    ),
-                    if (debt.feeAmount > 0)
-                      Text(
-                        'Phí trễ hạn: ${curFmt.format(debt.feeAmount - debt.feePaid)}',
-                        style: const TextStyle(color: Colors.red, fontSize: 13, fontWeight: FontWeight.bold),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Hạn thanh toán: ${dateFmt.format(debt.dueDate)}',
-                      style: TextStyle(
-                        color: isOverdueTab ? Colors.red : Colors.grey.shade700,
-                        fontSize: 13,
-                        fontWeight: isOverdueTab ? FontWeight.bold : FontWeight.normal,
-                      ),
-                    ),
-                    if (debt.isPaid)
-                      const Chip(
-                        label: Text('ĐÃ TẤT TOÁN', style: TextStyle(color: Colors.white, fontSize: 10)),
-                        backgroundColor: Colors.green,
-                        padding: EdgeInsets.zero,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                  ],
+                const SizedBox(height: 80),
+                Center(
+                  child: Text(
+                    emptyMessage,
+                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                  ),
                 ),
               ],
+            )
+          : ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(12),
+              itemCount: list.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final debt = list[index];
+                return MockupCard(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _serviceLabel(debt.serviceCode),
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12.5,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${curFmt.format(debt.totalRemaining)} đ',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              color: isOverdueTab ? AppTheme.textDanger : AppTheme.textAccent,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Gốc ban đầu: ${curFmt.format(debt.originalAmount)} đ',
+                            style: const TextStyle(color: AppTheme.textSecondary, fontSize: 11),
+                          ),
+                          if (debt.feeAmount > 0)
+                            Text(
+                              'Phí trễ: ${curFmt.format(debt.feeAmount - debt.feePaid)} đ',
+                              style: const TextStyle(
+                                color: AppTheme.textDanger,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Hạn thanh toán: ${dateFmt.format(debt.dueDate)}',
+                            style: TextStyle(
+                              color: isOverdueTab ? AppTheme.textDanger : AppTheme.textMuted,
+                              fontSize: 11,
+                              fontWeight: isOverdueTab ? FontWeight.w600 : FontWeight.normal,
+                            ),
+                          ),
+                          if (debt.isPaid)
+                            const MockupStatusPill(text: 'Đã tất toán', type: MockupPillType.ok),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
-          ),
-        );
-      },
     );
   }
 }

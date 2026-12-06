@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/bnpl/providers/bnpl_provider.dart';
 import '../models/transaction.dart';
 import '../repositories/transaction_repository.dart';
 import 'wallet_provider.dart';
@@ -57,6 +58,7 @@ class TransactionListNotifier extends StateNotifier<TransactionListState> {
     String? note,
     required String authToken,
     String? idempotencyKey,
+    String fundingSource = 'MAIN_WALLET',
   }) async {
     final result = await _repository.transfer(
       recipientPhone: recipientPhone,
@@ -64,9 +66,14 @@ class TransactionListNotifier extends StateNotifier<TransactionListState> {
       note: note,
       authToken: authToken,
       idempotencyKey: idempotencyKey,
+      fundingSource: fundingSource,
     );
     _ref.read(walletProvider.notifier).fetchWallet();
     fetchTransactions();
+    if (fundingSource == 'BNPL') {
+      _ref.invalidate(bnplProfileProvider);
+      _ref.invalidate(bnplDebtsProvider);
+    }
     return result;
   }
 

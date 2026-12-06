@@ -28,12 +28,14 @@ class TransactionRepository {
   Future<PreviewResponseModel> previewTransfer({
     required String recipientPhone,
     required int amount,
+    String fundingSource = 'MAIN_WALLET',
   }) async {
     final response = await _dio.post(
       ApiEndpoints.transferPreview,
       data: {
         'recipientPhone': recipientPhone,
         'amount': amount,
+        'fundingSource': fundingSource,
       },
     );
     return PreviewResponseModel.fromJson(response.data['data'] as Map<String, dynamic>);
@@ -45,6 +47,7 @@ class TransactionRepository {
     String? note,
     required String authToken,
     String? idempotencyKey,
+    String fundingSource = 'MAIN_WALLET',
   }) async {
     final headers = <String, dynamic>{
       'X-Auth-Token': authToken,
@@ -59,6 +62,7 @@ class TransactionRepository {
         'recipientPhone': recipientPhone,
         'amount': amount,
         'note': note,
+        'fundingSource': fundingSource,
       },
       options: Options(headers: headers),
     );

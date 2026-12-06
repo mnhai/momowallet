@@ -7,7 +7,6 @@ import '../models/bnpl_debt_model.dart';
 import '../models/bnpl_profile_model.dart';
 import '../models/bnpl_quote_model.dart';
 import '../models/bnpl_repayment_model.dart';
-import '../models/payment_service_model.dart';
 
 final bnplRepositoryProvider = Provider<BnplRepository>((ref) {
   final dio = ref.watch(dioProvider);
@@ -30,28 +29,6 @@ class BnplRepository {
   Future<BnplProfileModel> getProfile() async {
     final response = await _dio.get(ApiEndpoints.bnplProfile);
     return BnplProfileModel.fromJson(response.data['data'] as Map<String, dynamic>);
-  }
-
-  Future<List<PaymentServiceModel>> getServices() async {
-    final response = await _dio.get(ApiEndpoints.bnplServices);
-    final list = response.data['data'] as List<dynamic>? ?? [];
-    return list.map((e) => PaymentServiceModel.fromJson(e as Map<String, dynamic>)).toList();
-  }
-
-  Future<BnplDebtModel> payService({
-    required String serviceCode,
-    required int amount,
-    Map<String, dynamic>? serviceDetails,
-  }) async {
-    final response = await _dio.post(
-      ApiEndpoints.bnplPay,
-      data: {
-        'serviceCode': serviceCode,
-        'amount': amount,
-        'serviceDetails': serviceDetails,
-      },
-    );
-    return BnplDebtModel.fromJson(response.data['data'] as Map<String, dynamic>);
   }
 
   Future<List<BnplDebtModel>> getDebts() async {
@@ -77,13 +54,24 @@ class BnplRepository {
   Future<BnplRepaymentModel> executeRepayment({
     required String quoteId,
     String? pin,
+    String? authToken,
+    String? idempotencyKey,
   }) async {
+    final headers = <String, dynamic>{};
+    if (authToken != null && authToken.isNotEmpty) {
+      headers['X-Auth-Token'] = authToken;
+    }
+    if (idempotencyKey != null && idempotencyKey.isNotEmpty) {
+      headers['Idempotency-Key'] = idempotencyKey;
+    }
+
     final response = await _dio.post(
       ApiEndpoints.bnplRepayments,
       data: {
         'quoteId': quoteId,
         if (pin != null) 'pin': pin,
       },
+      options: headers.isNotEmpty ? Options(headers: headers) : null,
     );
     return BnplRepaymentModel.fromJson(response.data['data'] as Map<String, dynamic>);
   }

@@ -70,6 +70,16 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  /// Làm mới thông tin user (ví dụ sau khi eKYC thành công) mà không đăng xuất nếu lỗi mạng.
+  Future<void> refreshProfile() async {
+    try {
+      final user = await _userRepository.getProfile();
+      state = state.copyWith(user: user);
+    } catch (_) {
+      // Giữ nguyên state hiện tại nếu làm mới tạm thời thất bại
+    }
+  }
+
   Future<bool> login({
     required String phone,
     required String password,

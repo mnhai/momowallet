@@ -1,20 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../providers/transaction_provider.dart';
+import '../../../providers/wallet_provider.dart';
 import '../models/bnpl_debt_model.dart';
 import '../models/bnpl_profile_model.dart';
 import '../models/bnpl_quote_model.dart';
 import '../models/bnpl_repayment_model.dart';
-import '../models/payment_service_model.dart';
 import '../repositories/bnpl_repository.dart';
 
 final bnplProfileProvider = FutureProvider.autoDispose<BnplProfileModel>((ref) async {
   final repo = ref.watch(bnplRepositoryProvider);
   return repo.getProfile();
-});
-
-final bnplServicesProvider = FutureProvider.autoDispose<List<PaymentServiceModel>>((ref) async {
-  final repo = ref.watch(bnplRepositoryProvider);
-  return repo.getServices();
 });
 
 final bnplDebtsProvider = FutureProvider.autoDispose<List<BnplDebtModel>>((ref) async {
@@ -41,28 +37,6 @@ class BnplActionNotifier extends StateNotifier<AsyncValue<void>> {
     }
   }
 
-  Future<BnplDebtModel?> payService({
-    required String serviceCode,
-    required int amount,
-    Map<String, dynamic>? serviceDetails,
-  }) async {
-    state = const AsyncValue.loading();
-    try {
-      final res = await _repo.payService(
-        serviceCode: serviceCode,
-        amount: amount,
-        serviceDetails: serviceDetails,
-      );
-      _ref.invalidate(bnplProfileProvider);
-      _ref.invalidate(bnplDebtsProvider);
-      state = const AsyncValue.data(null);
-      return res;
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-      return null;
-    }
-  }
-
   Future<BnplQuoteModel?> createQuote({
     required String method,
     int? amount,
@@ -81,12 +55,21 @@ class BnplActionNotifier extends StateNotifier<AsyncValue<void>> {
   Future<BnplRepaymentModel?> executeRepayment({
     required String quoteId,
     String? pin,
+    String? authToken,
+    String? idempotencyKey,
   }) async {
     state = const AsyncValue.loading();
     try {
-      final res = await _repo.executeRepayment(quoteId: quoteId, pin: pin);
+      final res = await _repo.executeRepayment(
+        quoteId: quoteId,
+        pin: pin,
+        authToken: authToken,
+        idempotencyKey: idempotencyKey,
+      );
       _ref.invalidate(bnplProfileProvider);
       _ref.invalidate(bnplDebtsProvider);
+      _ref.read(walletProvider.notifier).fetchWallet();
+      _ref.read(transactionsProvider.notifier).fetchTransactions();
       state = const AsyncValue.data(null);
       return res;
     } catch (e, st) {

@@ -20,9 +20,9 @@ class MobileDeviceFrame extends StatelessWidget {
         }
 
         // Trên màn hình Web / Desktop máy tính: bọc trong khung điện thoại chuẩn mockup DESIGN.md
-        return Scaffold(
-          backgroundColor: AppTheme.surface0,
-          body: Center(
+        return Material(
+          color: AppTheme.surface0,
+          child: Center(
             child: Container(
               margin: const EdgeInsets.symmetric(vertical: 24),
               width: 390,
@@ -36,7 +36,7 @@ class MobileDeviceFrame extends StatelessWidget {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.06),
+                    color: Colors.black.withValues(alpha: 0.06),
                     blurRadius: 30,
                     offset: const Offset(0, 12),
                   ),
@@ -75,9 +75,11 @@ class MobileDeviceFrame extends StatelessWidget {
                       ),
                     ),
 
-                    // Màn hình ứng dụng
+                    // Màn hình ứng dụng — bọc ScaffoldMessenger bên trong khung 390px để SnackBar/Toast không tràn màn hình Chrome
                     Expanded(
-                      child: child,
+                      child: ScaffoldMessenger(
+                        child: child,
+                      ),
                     ),
                   ],
                 ),

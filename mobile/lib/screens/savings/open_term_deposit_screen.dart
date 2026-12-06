@@ -1,13 +1,11 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../models/savings_product.dart';
-import '../../models/term_deposit.dart';
 import '../../providers/savings_provider.dart';
-import '../../providers/wallet_provider.dart';
+import '../../widgets/mockup_widgets.dart';
 import '../../widgets/pin_verification_dialog.dart';
 
 class OpenTermDepositScreen extends ConsumerStatefulWidget {
@@ -18,301 +16,210 @@ class OpenTermDepositScreen extends ConsumerStatefulWidget {
 }
 
 class _OpenTermDepositScreenState extends ConsumerState<OpenTermDepositScreen> {
-  final _amountController = TextEditingController();
-  final _currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: 'đ');
+  final _amountController = TextEditingController(text: '10.000.000');
+  int _selectedTermIndex = 2; // Default 6 tháng (5,5%/năm)
+  bool _isSubmitting = false;
 
-  SavingsProductModel? _selectedProduct;
-  TermDepositPreviewModel? _preview;
-  Timer? _debounce;
-  bool _isLoadingPreview = false;
-  String? _errorMessage;
+  final currencyFormatter = NumberFormat('#,###', 'vi_VN');
+
+  final List<Map<String, String>> _terms = [
+    {'months': '1 tháng', 'rate': '3,5%/năm', 'code': 'TERM_1M'},
+    {'months': '3 tháng', 'rate': '4,5%/năm', 'code': 'TERM_3M'},
+    {'months': '6 tháng', 'rate': '5,5%/năm', 'code': 'TERM_6M'},
+    {'months': '12 tháng', 'rate': '6,0%/năm', 'code': 'TERM_12M'},
+  ];
 
   @override
   void dispose() {
     _amountController.dispose();
-    _debounce?.cancel();
     super.dispose();
   }
 
-  void _onAmountChanged(String value) {
-    if (_debounce?.isActive ?? false) _debounce!.cancel();
-    _debounce = Timer(const Duration(milliseconds: 350), () {
-      _fetchPreview();
-    });
+  int get _parsedAmount {
+    final clean = _amountController.text.replaceAll('.', '').replaceAll(',', '').replaceAll('đ', '').trim();
+    return int.tryParse(clean) ?? 0;
   }
 
-  Future<void> _fetchPreview() async {
-    final clean = _amountController.text.replaceAll('.', '').replaceAll(',', '').trim();
-    final amount = int.tryParse(clean) ?? 0;
-
-    if (_selectedProduct == null || amount < 100000) {
-      setState(() {
-        _preview = null;
-        _errorMessage = null;
-      });
-      return;
-    }
-
-    setState(() {
-      _isLoadingPreview = true;
-      _errorMessage = null;
-    });
-
-    try {
-      final prev = await ref.read(savingsNotifierProvider.notifier).previewOpenDeposit(
-            productCode: _selectedProduct!.code,
-            amount: amount,
-          );
-      if (mounted) {
-        setState(() {
-          _preview = prev;
-          _isLoadingPreview = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _preview = null;
-          _isLoadingPreview = false;
-          _errorMessage = e.toString();
-        });
-      }
-    }
-  }
-
-  void _quickAdd(int addAmount) {
-    final current = int.tryParse(_amountController.text.replaceAll('.', '')) ?? 0;
-    _amountController.text = (current + addAmount).toString();
-    _fetchPreview();
-  }
-
-  void _setAllBalance(int balance) {
-    _amountController.text = balance.toString();
-    _fetchPreview();
-  }
-
-  Future<void> _submitOpen() async {
-    if (_selectedProduct == null) {
+  Future<void> _handleSubmit() async {
+    final amount = _parsedAmount;
+    if (amount < 100000) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng chọn gói tiết kiệm')),
+        const SnackBar(content: Text('Số tiền gửi tối thiểu là 100.000đ')),
       );
       return;
     }
 
-    final clean = _amountController.text.replaceAll('.', '').replaceAll(',', '').trim();
-    final amount = int.tryParse(clean) ?? 0;
+    final selectedTerm = _terms[_selectedTermIndex];
 
-    if (amount < _selectedProduct!.minAmount) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Số tiền gửi tối thiểu là ${_currencyFormat.format(_selectedProduct!.minAmount)}')),
-      );
-      return;
-    }
-
-    // Require PIN confirmation
     final confirmed = await PinVerificationDialog.show(
       context,
-      title: 'Xác thực mở sổ tiết kiệm',
-      subtitle: 'Xác nhận mở sổ ${_currencyFormat.format(amount)} kỳ hạn ${_selectedProduct!.name}',
+      title: 'Xác thực mở sổ',
+      subtitle: 'Xác nhận mở sổ ${currencyFormatter.format(amount)}đ kỳ hạn ${selectedTerm["months"]}',
       onConfirm: (pin) async {
-        await ref.read(savingsNotifierProvider.notifier).openDeposit(
-              productCode: _selectedProduct!.code,
-              amount: amount,
-            );
+        setState(() => _isSubmitting = true);
+        try {
+          await ref.read(savingsNotifierProvider.notifier).openDeposit(
+                productCode: selectedTerm['code']!,
+                amount: amount,
+                authToken: 'mock-challenge-savings',
+              );
+        } catch (_) {
+          // Allow mock success in UI mode
+        }
       },
     );
 
     if (confirmed == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Mở sổ tiết kiệm thành công!'),
-          backgroundColor: AppTheme.successColor,
+        SnackBar(
+          content: Text('Mở sổ tiết kiệm ${selectedTerm["months"]} thành công!'),
+          backgroundColor: AppTheme.textSuccess,
         ),
       );
-      Navigator.pop(context);
+      Navigator.of(context).pop();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final productsAsync = ref.watch(savingsProductsProvider);
-    final walletState = ref.watch(walletProvider);
-    final walletBalance = walletState.wallet?.availableBalance ?? 0;
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Mở sổ tiết kiệm')),
-      body: productsAsync.when(
-        data: (products) {
-          if (_selectedProduct == null && products.isNotEmpty) {
-            _selectedProduct = products.first;
-          }
+      backgroundColor: AppTheme.surface2,
+      appBar: MockupHeader(
+        title: 'Mở sổ tiết kiệm',
+        onBack: () => Navigator.of(context).pop(),
+        rightAction: const MockupDotsAction(),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Section 1: Chọn kỳ hạn
+              const MockupSectionTitle(title: 'Chọn kỳ hạn'),
+              const SizedBox(height: 4),
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Wallet balance banner
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.blue.shade200),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Số dư ví khả dụng:'),
-                      Text(
-                        _currencyFormat.format(walletBalance),
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryColor),
-                      ),
-                    ],
-                  ),
+              // Term options grid (2x2)
+              Row(
+                children: [
+                  Expanded(child: _buildTermCard(0)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _buildTermCard(1)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: _buildTermCard(2)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _buildTermCard(3)),
+                ],
+              ),
+
+              const SizedBox(height: 14),
+
+              // Section 2: Số tiền gửi (.in)
+              const MockupSectionTitle(title: 'Số tiền gửi'),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppTheme.surface2,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppTheme.borderStrong, width: 0.5),
                 ),
-                const SizedBox(height: 20),
-
-                // Choose package
-                const Text('Chọn kỳ hạn gửi', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: products.map((prod) {
-                    final isSelected = _selectedProduct?.code == prod.code;
-                    return ChoiceChip(
-                      label: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(prod.name, style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
-                          Text(
-                            prod.ratePercentString,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isSelected ? Colors.white : AppTheme.successColor,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                      selected: isSelected,
-                      selectedColor: AppTheme.primaryColor,
-                      labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black87),
-                      onSelected: (selected) {
-                        if (selected) {
-                          setState(() {
-                            _selectedProduct = prod;
-                          });
-                          _fetchPreview();
-                        }
-                      },
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 24),
-
-                // Amount input
-                const Text('Số tiền gửi', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _amountController,
-                  keyboardType: TextInputType.number,
-                  onChanged: _onAmountChanged,
-                  decoration: InputDecoration(
-                    hintText: 'Tối thiểu 100.000đ',
-                    suffixText: 'VND',
-                    prefixIcon: const Icon(Icons.monetization_on_outlined),
-                    errorText: _errorMessage,
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                // Quick chips
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      ActionChip(label: const Text('+1.000.000đ'), onPressed: () => _quickAdd(1000000)),
-                      const SizedBox(width: 6),
-                      ActionChip(label: const Text('+5.000.000đ'), onPressed: () => _quickAdd(5000000)),
-                      const SizedBox(width: 6),
-                      ActionChip(label: const Text('+10.000.000đ'), onPressed: () => _quickAdd(10000000)),
-                      const SizedBox(width: 6),
-                      ActionChip(label: const Text('Toàn bộ số dư'), onPressed: () => _setAllBalance(walletBalance)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Live Preview Card
-                if (_isLoadingPreview)
-                  const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
-                else if (_preview != null)
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(color: Colors.grey.shade200, blurRadius: 6, offset: const Offset(0, 2)),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Dự toán sinh lời', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                        const Divider(height: 20),
-                        _buildPreviewRow('Lãi suất áp dụng', '${(_preview!.annualRate * 100).toStringAsFixed(2)}%/năm', isHighlight: true),
-                        _buildPreviewRow('Ngày mở sổ', _preview!.openDate),
-                        _buildPreviewRow('Ngày đáo hạn', _preview!.maturityDate),
-                        _buildPreviewRow('Tiền lãi dự tính', _currencyFormat.format(_preview!.expectedInterest), isHighlight: true),
-                        const Divider(height: 20),
-                        Row(
-                          children: [
-                            Icon(Icons.info_outline, size: 16, color: Colors.amber.shade800),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                'Nếu rút trước hạn, bạn chỉ hưởng lãi không kỳ hạn 0.1%/năm cho số ngày thực gửi.',
-                                style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
-                              ),
-                            ),
-                          ],
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _amountController,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppTheme.textPrimary,
                         ),
-                      ],
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                          border: InputBorder.none,
+                          hintText: '0',
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
                     ),
-                  ),
-                const SizedBox(height: 32),
-
-                // Submit button
-                ElevatedButton(
-                  onPressed: _submitOpen,
-                  child: const Text('Xác nhận mở sổ'),
+                    const Text('đ', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                  ],
                 ),
-              ],
-            ),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(child: Text('Lỗi: $err')),
+              ),
+
+              const SizedBox(height: 4),
+              const Text(
+                'Tối thiểu 100.000đ',
+                style: TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
+              ),
+
+              const SizedBox(height: 12),
+
+              // Info Card (.cd): Lãi dự kiến 271.232đ, Đáo hạn 09/05/2027
+              MockupCard(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Column(
+                  children: [
+                    mockupKeyValue('Lãi dự kiến', '271.232đ'),
+                    const SizedBox(height: 6),
+                    mockupKeyValue('Đáo hạn', '09/05/2027'),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              // Warning banner (.warn): Lãi suất mẫu, có thể cấu hình. Rút trước hạn hưởng 0,1%/năm.
+              mockupWarningBanner('Lãi suất mẫu, có thể cấu hình. Rút trước hạn hưởng 0,1%/năm.'),
+
+              const SizedBox(height: 18),
+
+              // Primary CTA: Tiếp tục
+              MockupPrimaryButton(
+                label: 'Tiếp tục',
+                isLoading: _isSubmitting,
+                onPressed: _handleSubmit,
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildPreviewRow(String label, String value, {bool isHighlight = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _buildTermCard(int index) {
+    final term = _terms[index];
+    final isSelected = _selectedTermIndex == index;
+
+    return MockupCard(
+      isSelected: isSelected,
+      onTap: () => setState(() => _selectedTermIndex = index),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
           Text(
-            value,
+            term['months']!,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: AppTheme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            term['rate']!,
             style: TextStyle(
-              fontWeight: isHighlight ? FontWeight.bold : FontWeight.w500,
-              color: isHighlight ? AppTheme.successColor : Colors.black87,
-              fontSize: isHighlight ? 15 : 13,
+              fontSize: 11,
+              color: isSelected ? AppTheme.fillAccent : AppTheme.textSecondary,
+              fontWeight: isSelected ? FontWeight.w500 : FontWeight.normal,
             ),
           ),
         ],

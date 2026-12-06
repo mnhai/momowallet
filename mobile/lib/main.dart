@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/config/app_config.dart';
@@ -20,15 +22,21 @@ import 'screens/bank/bank_links_screen.dart';
 import 'screens/bank/link_bank_screen.dart';
 import 'screens/ekyc/ekyc_intro_screen.dart';
 import 'screens/home/home_screen.dart';
+import 'screens/profile/account_info_screen.dart';
 import 'screens/savings/open_term_deposit_screen.dart';
 import 'screens/savings/savings_dashboard_screen.dart';
+import 'screens/savings/withdraw_savings_screen.dart';
 import 'screens/transaction/topup_screen.dart';
+import 'screens/transaction/transfer_result_screen.dart';
 import 'screens/transaction/transfer_screen.dart';
 import 'screens/transaction/withdraw_screen.dart';
 import 'widgets/mobile_device_frame.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb) {
+    SemanticsBinding.instance.ensureSemantics();
+  }
   runApp(
     const ProviderScope(
       child: EWalletApp(),
@@ -55,10 +63,12 @@ class EWalletApp extends ConsumerWidget {
         '/topup': (context) => const TopupScreen(),
         '/withdraw': (context) => const WithdrawScreen(),
         '/transfer': (context) => const TransferScreen(),
+        '/transfer/result': (context) => const TransferResultScreen(),
         '/banks': (context) => const BankLinksScreen(),
         '/link-bank': (context) => const LinkBankScreen(),
         '/savings': (context) => const SavingsDashboardScreen(),
         '/savings/open': (context) => const OpenTermDepositScreen(),
+        '/savings/withdraw': (context) => const WithdrawSavingsScreen(),
         '/group-funds': (context) => const GroupFundDashboardScreen(),
         '/group-funds/create': (context) => const CreateGroupFundScreen(),
         '/group-funds/invitations': (context) => const PendingInvitationsScreen(),
@@ -70,6 +80,7 @@ class EWalletApp extends ConsumerWidget {
         '/expense/limits': (context) => const SpendingLimitsScreen(),
         '/notifications': (context) => const NotificationCenterScreen(),
         '/ekyc': (context) => const EkycIntroScreen(),
+        '/account-info': (context) => const AccountInfoScreen(),
       },
       home: authState.status == AuthStatus.authenticated
           ? const HomeScreen()

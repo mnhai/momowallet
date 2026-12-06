@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/ekyc_profile.dart';
 import '../models/ekyc_session.dart';
 import '../repositories/ekyc_repository.dart';
+import 'auth_provider.dart';
 
 class EkycState {
   final bool isLoading;
@@ -36,6 +37,7 @@ class EkycState {
     List<String>? missingSlots,
     bool? readyToSubmit,
     EkycProfileModel? verifiedProfile,
+    bool clearVerifiedProfile = false,
     String? errorMessage,
   }) {
     return EkycState(
@@ -46,7 +48,7 @@ class EkycState {
       selfieImagePath: selfieImagePath ?? this.selfieImagePath,
       missingSlots: missingSlots ?? this.missingSlots,
       readyToSubmit: readyToSubmit ?? this.readyToSubmit,
-      verifiedProfile: verifiedProfile ?? this.verifiedProfile,
+      verifiedProfile: clearVerifiedProfile ? null : (verifiedProfile ?? this.verifiedProfile),
       errorMessage: errorMessage,
     );
   }
@@ -54,13 +56,14 @@ class EkycState {
 
 final ekycProvider = StateNotifierProvider<EkycNotifier, EkycState>((ref) {
   final repository = ref.watch(ekycRepositoryProvider);
-  return EkycNotifier(repository);
+  return EkycNotifier(repository, ref);
 });
 
 class EkycNotifier extends StateNotifier<EkycState> {
   final EkycRepository _repository;
+  final Ref _ref;
 
-  EkycNotifier(this._repository) : super(EkycState());
+  EkycNotifier(this._repository, this._ref) : super(EkycState());
 
   Future<void> startSession() async {
     state = state.copyWith(isLoading: true, errorMessage: null);
@@ -128,6 +131,66 @@ class EkycNotifier extends StateNotifier<EkycState> {
         isLoading: false,
         verifiedProfile: profile,
       );
+      if (profile.isVerified) {
+        await _ref.read(authStateProvider.notifier).refreshProfile();
+      }
+      return profile;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      rethrow;
+    }
+  }
+
+  /// Hoàn tất định danh eKYC mẫu cho môi trường thử nghiệm (bỏ qua chụp ảnh thật).
+  Future<EkycProfileModel> completeDemoEkyc() async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      if (state.currentSession == null) {
+        final session = await _repository.createSession();
+        state = state.copyWith(
+          currentSession: session,
+          missingSlots: ['FRONT', 'BACK', 'SELFIE'],
+          readyToSubmit: false,
+        );
+      }
+
+      final ekycId = state.currentSession!.ekycId;
+      const demoFront = '/uploads/demo_cccd_front.jpg';
+      const demoBack = '/uploads/demo_cccd_back.jpg';
+      const demoSelfie = '/uploads/demo_selfie.jpg';
+
+      await _repository.uploadImage(
+        ekycId: ekycId,
+        slot: 'FRONT',
+        simulatedPath: demoFront,
+      );
+      await _repository.uploadImage(
+        ekycId: ekycId,
+        slot: 'BACK',
+        simulatedPath: demoBack,
+      );
+      final lastRes = await _repository.uploadImage(
+        ekycId: ekycId,
+        slot: 'SELFIE',
+        simulatedPath: demoSelfie,
+      );
+
+      state = state.copyWith(
+        frontImagePath: demoFront,
+        backImagePath: demoBack,
+        selfieImagePath: demoSelfie,
+        missingSlots: lastRes.missingSlots,
+        readyToSubmit: lastRes.readyToSubmit,
+      );
+
+      final profile = await _repository.submitVerification(ekycId);
+      state = state.copyWith(
+        isLoading: false,
+        verifiedProfile: profile,
+      );
+      if (profile.isVerified) {
+        await _ref.read(authStateProvider.notifier).refreshProfile();
+      }
       return profile;
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.toString());
@@ -140,8 +203,13 @@ class EkycNotifier extends StateNotifier<EkycState> {
     try {
       final profile = await _repository.getMyEkyc();
       state = state.copyWith(isLoading: false, verifiedProfile: profile);
-    } catch (e) {
-      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+    } catch (_) {
+      // Tài khoản chưa có hồ sơ eKYC (404) hoặc chưa định danh: xóa profile cũ để tránh hiển thị nhầm
+      state = state.copyWith(
+        isLoading: false,
+        clearVerifiedProfile: true,
+        errorMessage: null,
+      );
     }
   }
 

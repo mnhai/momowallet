@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../models/ekyc_profile.dart';
 import '../../providers/ekyc_provider.dart';
+import '../../widgets/mockup_widgets.dart';
 import 'ekyc_intro_screen.dart';
 
 class EkycResultScreen extends ConsumerWidget {
@@ -18,114 +20,110 @@ class EkycResultScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isSuccess = profile?.isVerified ?? false;
+    final effectiveProfile =
+        errorText != null ? null : (profile ?? ref.watch(ekycProvider).verifiedProfile);
+    final isSuccess = errorText == null && (effectiveProfile?.isVerified ?? false);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Kết quả định danh'),
-        automaticallyImplyLeading: false,
-        centerTitle: true,
+      backgroundColor: AppTheme.surface2,
+      appBar: const MockupHeader(
+        title: 'Kết quả định danh',
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 16),
-              Center(
-                child: Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: isSuccess ? Colors.green.shade50 : Colors.red.shade50,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    isSuccess ? Icons.check_circle : Icons.cancel,
-                    size: 54,
-                    color: isSuccess ? Colors.green : Colors.red,
-                  ),
+              MockupCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        color: isSuccess ? AppTheme.bgSuccess : AppTheme.bgDanger,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        isSuccess ? Icons.check_circle_rounded : Icons.cancel_rounded,
+                        size: 34,
+                        color: isSuccess ? AppTheme.textSuccess : AppTheme.textDanger,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    MockupStatusPill(
+                      text: isSuccess ? 'Thành công' : 'Không thành công',
+                      type: isSuccess ? MockupPillType.ok : MockupPillType.er,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      isSuccess ? 'Định danh eKYC thành công!' : 'Định danh không thành công',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      isSuccess
+                          ? 'Tài khoản của bạn đã được xác thực danh tính đầy đủ.'
+                          : (effectiveProfile?.rejectionReason ??
+                              errorText ??
+                              'Hồ sơ không đáp ứng yêu cầu. Vui lòng thử lại.'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isSuccess ? AppTheme.textSecondary : AppTheme.textDanger,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 20),
-              Text(
-                isSuccess ? 'Định danh eKYC thành công!' : 'Định danh không thành công',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                isSuccess
-                    ? 'Tài khoản của bạn đã được xác thực danh tính đầy đủ.'
-                    : (profile?.rejectionReason ??
-                        errorText ??
-                        'Hồ sơ không đáp ứng yêu cầu. Vui lòng thử lại.'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: isSuccess ? Colors.grey.shade600 : Colors.red.shade700,
-                ),
-              ),
-              const SizedBox(height: 28),
 
-              if (isSuccess && profile != null) ...[
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade50,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.grey.shade200),
-                  ),
+              const SizedBox(height: 14),
+
+              if (isSuccess && effectiveProfile != null) ...[
+                const MockupSectionTitle(title: 'Thông tin hồ sơ eKYC'),
+                MockupCard(
+                  padding: const EdgeInsets.all(12),
                   child: Column(
                     children: [
-                      _buildInfoRow('Số CCCD', profile!.idCardNumber ?? '-'),
-                      const Divider(height: 20),
-                      _buildInfoRow('Họ và tên', profile!.fullName ?? '-'),
-                      const Divider(height: 20),
-                      _buildInfoRow('Ngày sinh', profile!.dateOfBirth ?? '-'),
-                      const Divider(height: 20),
-                      _buildInfoRow('Giới tính', profile!.gender ?? '-'),
-                      const Divider(height: 20),
-                      _buildInfoRow('Địa chỉ', profile!.address ?? '-'),
-                      if (profile!.verifiedAt != null) ...[
-                        const Divider(height: 20),
+                      _buildInfoRow('Số CCCD', effectiveProfile.idCardNumber ?? '-'),
+                      const Divider(height: 16, color: AppTheme.border),
+                      _buildInfoRow('Họ và tên', effectiveProfile.fullName ?? '-'),
+                      const Divider(height: 16, color: AppTheme.border),
+                      _buildInfoRow('Ngày sinh', effectiveProfile.dateOfBirth ?? '-'),
+                      const Divider(height: 16, color: AppTheme.border),
+                      _buildInfoRow('Giới tính', effectiveProfile.gender ?? '-'),
+                      const Divider(height: 16, color: AppTheme.border),
+                      _buildInfoRow('Địa chỉ', effectiveProfile.address ?? '-'),
+                      if (effectiveProfile.verifiedAt != null) ...[
+                        const Divider(height: 16, color: AppTheme.border),
                         _buildInfoRow(
                           'Thời gian duyệt',
-                          DateFormat('dd/MM/yyyy HH:mm').format(profile!.verifiedAt!),
+                          DateFormat('dd/MM/yyyy HH:mm')
+                              .format(effectiveProfile.verifiedAt!.toLocal()),
                         ),
                       ],
                     ],
                   ),
                 ),
-              ],
-
-              const Spacer(),
-
-              if (isSuccess)
-                ElevatedButton(
+                const SizedBox(height: 18),
+                MockupPrimaryButton(
+                  label: 'Hoàn tất',
                   onPressed: () {
                     ref.read(ekycProvider.notifier).reset();
                     Navigator.of(context).popUntil((route) => route.isFirst);
                   },
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    'Hoàn tất',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                )
-              else
-                ElevatedButton(
+                ),
+              ] else ...[
+                const SizedBox(height: 8),
+                MockupPrimaryButton(
+                  label: 'Thử lại',
                   onPressed: () {
                     ref.read(ekycProvider.notifier).reset();
                     Navigator.of(context).pushReplacement(
@@ -134,17 +132,8 @@ class EkycResultScreen extends ConsumerWidget {
                       ),
                     );
                   },
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    'Thử lại',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
                 ),
+              ],
             ],
           ),
         ),
@@ -157,17 +146,22 @@ class EkycResultScreen extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 110,
+          width: 105,
           child: Text(
             label,
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+            style: const TextStyle(color: AppTheme.textSecondary, fontSize: 11.5),
           ),
         ),
+        const SizedBox(width: 8),
         Expanded(
           child: Text(
             value,
             textAlign: TextAlign.end,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            style: const TextStyle(
+              fontWeight: FontWeight.w500,
+              fontSize: 12,
+              color: AppTheme.textPrimary,
+            ),
           ),
         ),
       ],

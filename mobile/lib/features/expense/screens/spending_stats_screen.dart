@@ -1,294 +1,1140 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/theme/app_theme.dart';
+import '../../../models/transaction.dart';
+import '../../../providers/transaction_provider.dart';
+import '../../../screens/transaction/transaction_detail_screen.dart';
+import '../../../widgets/mockup_widgets.dart';
 import '../models/expense_stats.dart';
 import '../providers/expense_provider.dart';
 import 'spending_limits_screen.dart';
 
 class SpendingStatsScreen extends ConsumerStatefulWidget {
-  const SpendingStatsScreen({super.key});
+  final bool isStandalone;
+
+  const SpendingStatsScreen({super.key, this.isStandalone = false});
 
   @override
   ConsumerState<SpendingStatsScreen> createState() => _SpendingStatsScreenState();
 }
 
 class _SpendingStatsScreenState extends ConsumerState<SpendingStatsScreen> {
-  int _selectedFilterIndex = 0; // 0: Tháng này, 1: Tuần này, 2: Tùy chỉnh
-  DateTime _startDate = DateTime.now().subtract(Duration(days: DateTime.now().day - 1));
-  DateTime _endDate = DateTime.now();
+  static const List<Color> _chartPalette = [
+    AppTheme.fillAccent,
+    AppTheme.textSuccess,
+    AppTheme.textWarning,
+    AppTheme.textDanger,
+    Color(0xFF6D4EC9),
+    Color(0xFF0E9F8B),
+  ];
 
-  final currencyFormatter = NumberFormat.currency(locale: 'vi_VN', symbol: 'đ');
+  DateTime _currentMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  int? _selectedBarIndex;
+  String? _selectedCategoryCode;
+  String _tableFlowFilter = 'ALL'; // ALL, EXPENSE, INCOME
 
-  IconData _getIconData(String? iconName) {
-    return switch (iconName) {
-      'fastfood' => Icons.fastfood,
-      'directions_car' => Icons.directions_car,
-      'shopping_bag' => Icons.shopping_bag,
-      'receipt_long' => Icons.receipt_long,
-      'movie' => Icons.movie,
-      'medical_services' => Icons.medical_services,
-      'school' => Icons.school,
-      'family_restroom' => Icons.family_restroom,
-      'more_horiz' => Icons.more_horiz,
-      _ => Icons.category,
-    };
-  }
+  final NumberFormat _currencyFormatter = NumberFormat('#,###', 'vi_VN');
 
-  void _onFilterChanged(int index) {
-    setState(() {
-      _selectedFilterIndex = index;
-      final now = DateTime.now();
-      if (index == 0) {
-        // Tháng này
-        _startDate = DateTime(now.year, now.month, 1);
-        _endDate = now;
-      } else if (index == 1) {
-        // Tuần này
-        final weekday = now.weekday;
-        _startDate = now.subtract(Duration(days: weekday - 1));
-        _endDate = now;
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (!mounted) return;
+      final txState = ref.read(transactionsProvider);
+      if (txState.transactions.isEmpty && !txState.isLoading) {
+        ref.read(transactionsProvider.notifier).fetchTransactions();
       }
     });
   }
 
-  Future<void> _pickDateRange() async {
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime.now().subtract(const Duration(days: 365)),
-      lastDate: DateTime.now().add(const Duration(days: 30)),
-      initialDateRange: DateTimeRange(start: _startDate, end: _endDate),
-    );
-    if (picked != null) {
-      setState(() {
-        _selectedFilterIndex = 2;
-        _startDate = picked.start;
-        _endDate = picked.end;
-      });
+  void _previousMonth() {
+    setState(() {
+      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month - 1, 1);
+      _selectedBarIndex = null;
+      _selectedCategoryCode = null;
+    });
+  }
+
+  void _nextMonth() {
+    setState(() {
+      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month + 1, 1);
+      _selectedBarIndex = null;
+      _selectedCategoryCode = null;
+    });
+  }
+
+  String _formatCompactCurrency(int amount) {
+    final abs = amount.abs();
+    final sign = amount < 0 ? '-' : '';
+    if (abs >= 1000000) {
+      final millions = abs / 1000000;
+      return '$sign${millions.toStringAsFixed(millions >= 10 ? 1 : 2)}tr';
     }
+    if (abs >= 1000) {
+      return '$sign${(abs / 1000).round()}k';
+    }
+    return '$sign$absđ';
+  }
+
+  String _formatFullCurrency(int amount) {
+    return '${_currencyFormatter.format(amount)} đ';
+  }
+
+  List<DailyExpenseStatModel> _extractDisplayDailyStats(ExpenseStatsModel stats) {
+    if (stats.dailyStats.isEmpty) return const [];
+    final activeDays =
+        stats.dailyStats.where((d) => d.income > 0 || d.expense > 0).toList();
+    if (activeDays.isEmpty) return const [];
+    if (activeDays.length <= 7) return activeDays;
+    return activeDays.sublist(activeDays.length - 7);
+  }
+
+  List<_TableTxEntry> _resolveTableEntries(List<TransactionModel> realTransactions) {
+    final monthMatches = realTransactions.where((tx) {
+      final dt = tx.createdAt?.toLocal();
+      if (dt == null) return false;
+      return dt.year == _currentMonth.year && dt.month == _currentMonth.month;
+    }).toList();
+
+    return monthMatches.map((tx) {
+      final code = tx.category?.code ?? 'UNCATEGORIZED';
+      final label = tx.category?.nameVi ?? 'Chưa phân loại';
+      return _TableTxEntry(
+        categoryCode: code,
+        categoryLabel: label,
+        tx: tx,
+      );
+    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    final fromStr = DateFormat('yyyy-MM-dd').format(_startDate);
-    final toStr = DateFormat('yyyy-MM-dd').format(_endDate);
+    final firstDate = DateTime(_currentMonth.year, _currentMonth.month, 1);
+    final lastDate = DateTime(_currentMonth.year, _currentMonth.month + 1, 0);
+    final fromStr = DateFormat('yyyy-MM-dd').format(firstDate);
+    final toStr = DateFormat('yyyy-MM-dd').format(lastDate);
 
-    final statsAsync = ref.watch(expenseStatsProvider(StatsDateRange(from: fromStr, to: toStr)));
+    final statsRange = StatsDateRange(from: fromStr, to: toStr);
+    final statsAsync = ref.watch(expenseStatsProvider(statsRange));
+    final txState = ref.watch(transactionsProvider);
+    final monthLabel = 'Tháng ${_currentMonth.month}/${_currentMonth.year}';
+
+    final stats = statsAsync.valueOrNull;
+    final isLoadingStats = statsAsync.isLoading && stats == null;
+    final hasErrorStats = statsAsync.hasError && stats == null;
+
+    final dailyStats = stats != null ? _extractDisplayDailyStats(stats) : <DailyExpenseStatModel>[];
+    final categories = stats?.byCategory ?? <CategoryExpenseStatModel>[];
+    final totalCategoryAmount = categories.fold<int>(0, (sum, c) => sum + c.amount);
+
+    final allEntries = _resolveTableEntries(txState.transactions);
+    final filteredEntries = allEntries.where((entry) {
+      final isIncome = entry.tx.isIncome;
+      if (_tableFlowFilter == 'INCOME' && !isIncome) return false;
+      if (_tableFlowFilter == 'EXPENSE' && isIncome) return false;
+      if (_selectedCategoryCode != null && entry.categoryCode != _selectedCategoryCode) {
+        return false;
+      }
+      return true;
+    }).toList();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Thống kê chi tiêu'),
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.tune),
-            tooltip: 'Hạn mức chi tiêu',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const SpendingLimitsScreen()),
-              );
-            },
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(expenseStatsProvider);
-        },
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-            // Filter Pills
-            Row(
+      backgroundColor: AppTheme.surface2,
+      appBar: widget.isStandalone
+          ? MockupHeader(
+              title: 'Thống kê chi tiêu',
+              onBack: () => Navigator.of(context).pop(),
+              rightAction: IconButton(
+                icon: const Icon(Icons.tune, size: 18, color: AppTheme.textSecondary),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SpendingLimitsScreen()),
+                  );
+                },
+              ),
+            )
+          : null,
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(expenseStatsProvider);
+            await ref.read(transactionsProvider.notifier).fetchTransactions();
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildFilterChip('Tháng này', 0),
-                const SizedBox(width: 8),
-                _buildFilterChip('Tuần này', 1),
-                const SizedBox(width: 8),
-                ActionChip(
-                  avatar: const Icon(Icons.date_range, size: 16),
-                  label: Text(_selectedFilterIndex == 2
-                      ? '${DateFormat('dd/MM').format(_startDate)} - ${DateFormat('dd/MM').format(_endDate)}'
-                      : 'Tùy chọn'),
-                  backgroundColor: _selectedFilterIndex == 2 ? Colors.blue.shade50 : null,
-                  onPressed: _pickDateRange,
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+                if (!widget.isStandalone) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Thống kê chi tiêu',
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.tune, size: 18, color: AppTheme.textSecondary),
+                        tooltip: 'Hạn mức chi tiêu',
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const SpendingLimitsScreen()),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ],
 
-            statsAsync.when(
-              data: (stats) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Overview Card
-                  Card(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    elevation: 2,
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            _buildStatItem('Tổng chi tiêu', stats.totalExpense, Colors.red.shade700),
-                            Container(width: 1, height: 40, color: Colors.grey.shade300),
-                            _buildStatItem('Tổng thu nhập', stats.totalIncome, Colors.green.shade700),
-                          ],
+                // Month Switcher
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    InkWell(
+                      onTap: _previousMonth,
+                      borderRadius: BorderRadius.circular(16),
+                      child: const Padding(
+                        padding: EdgeInsets.all(4.0),
+                        child: Icon(Icons.chevron_left, size: 20, color: AppTheme.textSecondary),
+                      ),
+                    ),
+                    Text(
+                      monthLabel,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                    InkWell(
+                      onTap: _nextMonth,
+                      borderRadius: BorderRadius.circular(16),
+                      child: const Padding(
+                        padding: EdgeInsets.all(4.0),
+                        child: Icon(Icons.chevron_right, size: 20, color: AppTheme.textSecondary),
+                      ),
+                    ),
+                  ],
+                ),
+
+                if (statsAsync.isLoading)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  ),
+
+                const SizedBox(height: 8),
+
+                if (hasErrorStats)
+                  MockupCard(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      children: [
+                        const Text(
+                          'Không thể tải dữ liệu thống kê tháng này.',
+                          style: TextStyle(fontSize: 12, color: AppTheme.textDanger),
                         ),
-                        const Divider(height: 32),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text('Chênh lệch thu - chi', style: TextStyle(color: Colors.grey)),
-                            Text(
-                              '${stats.netCashflow >= 0 ? '+' : ''}${currencyFormatter.format(stats.netCashflow)}',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                                color: stats.netCashflow >= 0 ? Colors.green.shade700 : Colors.red.shade700,
-                              ),
-                            ),
-                          ],
+                        const SizedBox(height: 8),
+                        MockupSecondaryButton(
+                          label: 'Thử lại',
+                          onPressed: () => ref.invalidate(expenseStatsProvider(statsRange)),
                         ),
                       ],
                     ),
+                  )
+                else ...[
+                  // 1. Overview 3-Metric Card: Thu / Chi / Chênh lệch
+                  _buildSummaryCard(
+                    isLoading: isLoadingStats,
+                    income: stats?.totalIncome ?? 0,
+                    expense: stats?.totalExpense ?? 0,
+                    net: stats?.netCashflow ?? 0,
                   ),
-                  ),
-                  const SizedBox(height: 24),
 
-                  // Categories breakdown
-                  const Text(
-                    'Chi tiêu theo danh mục',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
                   const SizedBox(height: 12),
-                  if (stats.byCategory.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Center(child: Text('Chưa có dữ liệu chi tiêu trong kỳ này')),
-                    )
-                  else
-                    ...stats.byCategory.map((cat) => _buildCategoryRow(cat, stats.totalExpense)),
 
-                  const SizedBox(height: 24),
-                  // Button navigate to Spending Limits
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.shield_outlined),
-                      label: const Text('Quản lý hạn mức chi tiêu'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const SpendingLimitsScreen()),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              loading: () => const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(32),
-                  child: CircularProgressIndicator(),
-                ),
-              ),
-              error: (err, _) => Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Column(
+                  // 2. Bar Chart Card: Xu hướng Thu / Chi
+                  const MockupSectionTitle(title: 'Xu hướng Thu / Chi theo ngày'),
+                  _buildBarChartCard(dailyStats, isLoading: isLoadingStats),
+
+                  const SizedBox(height: 12),
+
+                  // 3. Donut Chart + Category Breakdown
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Icon(Icons.error_outline, size: 48, color: Colors.red),
-                      const SizedBox(height: 8),
-                      Text('Không thể tải thống kê: $err'),
+                      const MockupSectionTitle(title: 'Cơ cấu theo danh mục'),
+                      if (_selectedCategoryCode != null)
+                        TextButton(
+                          onPressed: () => setState(() => _selectedCategoryCode = null),
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text(
+                            'Bỏ lọc danh mục',
+                            style: TextStyle(fontSize: 11, color: AppTheme.textAccent),
+                          ),
+                        ),
                     ],
                   ),
-                ),
-              ),
+                  _buildDonutAndCategoryCard(
+                    categories: categories,
+                    totalAmount: totalCategoryAmount > 0
+                        ? totalCategoryAmount
+                        : (stats?.totalExpense ?? 0),
+                    isLoading: isLoadingStats,
+                  ),
+                ],
+
+                const SizedBox(height: 12),
+
+                // 4. Multi-column Transaction Table
+                const MockupSectionTitle(title: 'Bảng chi tiết giao dịch'),
+                _buildTransactionTableCard(filteredEntries),
+
+                const SizedBox(height: 16),
+              ],
             ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
-  }
-
-  Widget _buildFilterChip(String label, int index) {
-    final isSelected = _selectedFilterIndex == index;
-    return ChoiceChip(
-      label: Text(label),
-      selected: isSelected,
-      onSelected: (_) => _onFilterChanged(index),
     );
   }
 
-  Widget _buildStatItem(String title, int amount, Color color) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
-        const SizedBox(height: 6),
-        Text(
-          currencyFormatter.format(amount),
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color),
+  Widget _buildSummaryCard({
+    required bool isLoading,
+    required int income,
+    required int expense,
+    required int net,
+  }) {
+    final netPrefix = net > 0 ? '+' : (net < 0 ? '-' : '');
+    final netColor = net >= 0 ? AppTheme.textSuccess : AppTheme.textDanger;
+
+    return MockupCard(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: _SummaryMetric(
+              label: 'Tổng Thu',
+              value: isLoading ? '--' : _formatCompactCurrency(income),
+              color: AppTheme.textSuccess,
+            ),
+          ),
+          Container(width: 0.5, height: 30, color: AppTheme.borderStrong),
+          Expanded(
+            child: _SummaryMetric(
+              label: 'Tổng Chi',
+              value: isLoading ? '--' : _formatCompactCurrency(expense),
+              color: AppTheme.textDanger,
+            ),
+          ),
+          Container(width: 0.5, height: 30, color: AppTheme.borderStrong),
+          Expanded(
+            child: _SummaryMetric(
+              label: 'Chênh lệch',
+              value: isLoading ? '--' : '$netPrefix${_formatCompactCurrency(net.abs())}',
+              color: netColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBarChartCard(
+    List<DailyExpenseStatModel> dailyStats, {
+    required bool isLoading,
+  }) {
+    if (isLoading) {
+      return const MockupCard(
+        padding: EdgeInsets.symmetric(vertical: 28),
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+
+    if (dailyStats.isEmpty) {
+      return const MockupCard(
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+        child: Center(
+          child: Text(
+            'Chưa có biến động Thu / Chi trong tháng này',
+            style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+          ),
         ),
-      ],
+      );
+    }
+
+    final activeIdx = (_selectedBarIndex != null && _selectedBarIndex! < dailyStats.length)
+        ? _selectedBarIndex!
+        : dailyStats.length - 1;
+    final activeStat = dailyStats[activeIdx];
+
+    String formatDay(String raw) {
+      final dt = DateTime.tryParse(raw);
+      if (dt != null) return DateFormat('dd/MM').format(dt);
+      return raw.length >= 5 ? raw.substring(raw.length - 5) : raw;
+    }
+
+    return MockupCard(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Row(
+                children: [
+                  _LegendDot(color: AppTheme.textSuccess, label: 'Thu'),
+                  SizedBox(width: 10),
+                  _LegendDot(color: AppTheme.textDanger, label: 'Chi'),
+                ],
+              ),
+              Flexible(
+                child: Text(
+                  '${formatDay(activeStat.date)}: +${_formatCompactCurrency(activeStat.income)} / -${_formatCompactCurrency(activeStat.expense)}',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              return GestureDetector(
+                onTapDown: (details) {
+                  final slotWidth = constraints.maxWidth / dailyStats.length;
+                  final idx = (details.localPosition.dx / slotWidth)
+                      .floor()
+                      .clamp(0, dailyStats.length - 1);
+                  setState(() => _selectedBarIndex = idx);
+                },
+                child: SizedBox(
+                  height: 140,
+                  width: constraints.maxWidth,
+                  child: CustomPaint(
+                    painter: _IncomeExpenseBarChartPainter(
+                      data: dailyStats,
+                      selectedIndex: activeIdx,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: List.generate(dailyStats.length, (i) {
+              final isSelected = i == activeIdx;
+              return Expanded(
+                child: Text(
+                  formatDay(dailyStats[i].date),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                    color: isSelected ? AppTheme.textAccent : AppTheme.textMuted,
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildCategoryRow(CategoryExpenseStatModel cat, int totalExpense) {
-    final pct = cat.percentage;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+  Widget _buildDonutAndCategoryCard({
+    required List<CategoryExpenseStatModel> categories,
+    required int totalAmount,
+    required bool isLoading,
+  }) {
+    if (isLoading) {
+      return const MockupCard(
+        padding: EdgeInsets.symmetric(vertical: 28),
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+
+    if (categories.isEmpty) {
+      return const MockupCard(
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+        child: Center(
+          child: Text(
+            'Chưa có khoản chi tiêu nào trong tháng này',
+            style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+          ),
+        ),
+      );
+    }
+
+    CategoryExpenseStatModel? activeCat;
+    if (_selectedCategoryCode != null) {
+      for (final c in categories) {
+        if (c.code == _selectedCategoryCode) {
+          activeCat = c;
+          break;
+        }
+      }
+    }
+
+    return MockupCard(
+      padding: const EdgeInsets.all(12),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: Colors.blue.shade50,
-                child: Icon(_getIconData(cat.icon), size: 18, color: Colors.blue.shade700),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // Donut Chart
+              SizedBox(
+                width: 118,
+                height: 118,
+                child: Stack(
+                  alignment: Alignment.center,
                   children: [
-                    Text(cat.nameVi, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    Text(
-                      '${cat.transactionCount} giao dịch (${pct.toStringAsFixed(1)}%)',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    CustomPaint(
+                      size: const Size(118, 118),
+                      painter: _CategoryDonutChartPainter(
+                        categories: categories,
+                        palette: _chartPalette,
+                        selectedCode: _selectedCategoryCode,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            activeCat?.nameVi ?? 'Tổng chi',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            _formatCompactCurrency(activeCat?.amount ?? totalAmount),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-              Text(
-                currencyFormatter.format(cat.amount),
-                style: const TextStyle(fontWeight: FontWeight.bold),
+              const SizedBox(width: 12),
+
+              // Interactive Category Legend
+              Expanded(
+                child: Column(
+                  children: List.generate(categories.length, (i) {
+                    final cat = categories[i];
+                    final color = _chartPalette[i % _chartPalette.length];
+                    final isSelected = _selectedCategoryCode == cat.code;
+                    final pct = totalAmount > 0 ? (cat.amount / totalAmount * 100) : cat.percentage;
+                    return InkWell(
+                      onTap: () {
+                        setState(() {
+                          _selectedCategoryCode = isSelected ? null : cat.code;
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: isSelected ? AppTheme.bgAccent : Colors.transparent,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: color,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                cat.nameVi,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                                  color: AppTheme.textPrimary,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${pct.toStringAsFixed(0)}%',
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w500,
+                                color: AppTheme.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: totalExpense > 0 ? (cat.amount / totalExpense) : 0,
-              backgroundColor: Colors.grey.shade200,
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.blue.shade600),
-              minHeight: 6,
-            ),
-          ),
+          const Divider(height: 18, color: AppTheme.border),
+
+          // Detailed progress rows (tappable)
+          ...List.generate(categories.length, (i) {
+            final cat = categories[i];
+            final color = _chartPalette[i % _chartPalette.length];
+            final progress = totalAmount > 0 ? (cat.amount / totalAmount).clamp(0.0, 1.0) : 0.0;
+            final isSelected = _selectedCategoryCode == cat.code;
+            return InkWell(
+              onTap: () {
+                setState(() {
+                  _selectedCategoryCode = isSelected ? null : cat.code;
+                });
+              },
+              child: Padding(
+                padding: EdgeInsets.only(bottom: i == categories.length - 1 ? 0 : 8),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          cat.nameVi,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                            color: isSelected ? AppTheme.textAccent : AppTheme.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          '${_formatFullCurrency(cat.amount)} (${(progress * 100).toStringAsFixed(0)}%)',
+                          style: const TextStyle(fontSize: 10.5, color: AppTheme.textSecondary),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 5,
+                        backgroundColor: AppTheme.surface1,
+                        valueColor: AlwaysStoppedAnimation<Color>(color),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
         ],
       ),
     );
+  }
+
+  Widget _buildTransactionTableCard(List<_TableTxEntry> entries) {
+    final totalFiltered = entries.fold<int>(0, (sum, e) {
+      return sum + (e.tx.isIncome ? e.tx.amount : -e.tx.amount);
+    });
+
+    return MockupCard(
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Filter chips row
+          Row(
+            children: [
+              _buildFilterChip('Tất cả', 'ALL'),
+              const SizedBox(width: 6),
+              _buildFilterChip('Chi', 'EXPENSE'),
+              const SizedBox(width: 6),
+              _buildFilterChip('Thu', 'INCOME'),
+              const Spacer(),
+              Text(
+                '${entries.length} GD',
+                style: const TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Table Header
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppTheme.surface1,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: const Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    'Ngày',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 4,
+                  child: Text(
+                    'Giao dịch',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    'Loại',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    'Số tiền',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          if (entries.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(
+                child: Text(
+                  'Không có giao dịch trong tháng / bộ lọc này',
+                  style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+                ),
+              ),
+            )
+          else
+            ...entries.map((entry) {
+              final tx = entry.tx;
+              final isIncome = tx.isIncome;
+              final dateStr = tx.createdAt != null
+                  ? DateFormat('dd/MM').format(tx.createdAt!.toLocal())
+                  : '--/--';
+              final title = tx.counterpartyInfo?.name ?? tx.note ?? entry.categoryLabel;
+              final typeShort = switch (tx.type.toUpperCase()) {
+                'TOPUP' => 'Nạp',
+                'WITHDRAW' => 'Rút',
+                _ => 'Chuyển',
+              };
+              final statusColor = switch (tx.status.toUpperCase()) {
+                'SUCCESS' => AppTheme.textSuccess,
+                'PENDING' => AppTheme.textWarning,
+                _ => AppTheme.textDanger,
+              };
+
+              return InkWell(
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => TransactionDetailScreen(transaction: tx),
+                    ),
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: AppTheme.border, width: 0.5)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          dateStr,
+                          style: const TextStyle(fontSize: 10.5, color: AppTheme.textSecondary),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 4,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              entry.categoryLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 9.5, color: AppTheme.textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: statusColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 3),
+                            Flexible(
+                              child: Text(
+                                typeShort,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: AppTheme.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          '${isIncome ? '+' : '-'}${_formatCompactCurrency(tx.amount)}',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: isIncome ? AppTheme.textSuccess : AppTheme.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+
+          if (entries.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Tổng dòng tiền ròng (bộ lọc)',
+                  style: TextStyle(fontSize: 10.5, color: AppTheme.textSecondary),
+                ),
+                Text(
+                  '${totalFiltered >= 0 ? '+' : '-'}${_formatFullCurrency(totalFiltered.abs())}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: totalFiltered >= 0 ? AppTheme.textSuccess : AppTheme.textDanger,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterChip(String label, String value) {
+    final isSelected = _tableFlowFilter == value;
+    return InkWell(
+      onTap: () => setState(() => _tableFlowFilter = value),
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: isSelected ? AppTheme.fillAccent : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: isSelected ? Colors.transparent : AppTheme.borderStrong,
+            width: 0.5,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
+            color: isSelected ? AppTheme.onAccent : AppTheme.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryMetric extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _SummaryMetric({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 10.5, color: AppTheme.textSecondary)),
+        const SizedBox(height: 3),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: color,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _LegendDot({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 10.5, color: AppTheme.textSecondary),
+        ),
+      ],
+    );
+  }
+}
+
+class _TableTxEntry {
+  final String categoryCode;
+  final String categoryLabel;
+  final TransactionModel tx;
+
+  _TableTxEntry({
+    required this.categoryCode,
+    required this.categoryLabel,
+    required this.tx,
+  });
+}
+
+class _IncomeExpenseBarChartPainter extends CustomPainter {
+  final List<DailyExpenseStatModel> data;
+  final int selectedIndex;
+
+  _IncomeExpenseBarChartPainter({
+    required this.data,
+    required this.selectedIndex,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (data.isEmpty) return;
+
+    int maxVal = 1;
+    for (final d in data) {
+      if (d.income > maxVal) maxVal = d.income;
+      if (d.expense > maxVal) maxVal = d.expense;
+    }
+
+    final gridPaint = Paint()
+      ..color = AppTheme.border
+      ..strokeWidth = 0.75;
+
+    const gridLines = 3;
+    for (int i = 0; i <= gridLines; i++) {
+      final y = size.height - (size.height * i / gridLines);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    final slotWidth = size.width / data.length;
+    final barWidth = (slotWidth * 0.28).clamp(5.0, 12.0);
+    const barGap = 3.0;
+
+    for (int i = 0; i < data.length; i++) {
+      final d = data[i];
+      final isSelected = i == selectedIndex;
+
+      if (isSelected) {
+        final highlightPaint = Paint()..color = AppTheme.bgAccent.withValues(alpha: 0.45);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(i * slotWidth + 2, 0, slotWidth - 4, size.height),
+            const Radius.circular(6),
+          ),
+          highlightPaint,
+        );
+      }
+
+      final centerX = i * slotWidth + slotWidth / 2;
+      final incomeHeight = (d.income / maxVal) * (size.height - 8);
+      final expenseHeight = (d.expense / maxVal) * (size.height - 8);
+
+      final incomePaint = Paint()
+        ..color = isSelected
+            ? AppTheme.textSuccess
+            : AppTheme.textSuccess.withValues(alpha: 0.72);
+      final expensePaint = Paint()
+        ..color = isSelected
+            ? AppTheme.textDanger
+            : AppTheme.textDanger.withValues(alpha: 0.72);
+
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(
+            centerX - barWidth - barGap / 2,
+            size.height - incomeHeight,
+            barWidth,
+            incomeHeight,
+          ),
+          topLeft: const Radius.circular(3),
+          topRight: const Radius.circular(3),
+        ),
+        incomePaint,
+      );
+
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(
+            centerX + barGap / 2,
+            size.height - expenseHeight,
+            barWidth,
+            expenseHeight,
+          ),
+          topLeft: const Radius.circular(3),
+          topRight: const Radius.circular(3),
+        ),
+        expensePaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _IncomeExpenseBarChartPainter oldDelegate) {
+    return oldDelegate.data != data || oldDelegate.selectedIndex != selectedIndex;
+  }
+}
+
+class _CategoryDonutChartPainter extends CustomPainter {
+  final List<CategoryExpenseStatModel> categories;
+  final List<Color> palette;
+  final String? selectedCode;
+
+  _CategoryDonutChartPainter({
+    required this.categories,
+    required this.palette,
+    this.selectedCode,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = categories.fold<int>(0, (sum, c) => sum + c.amount);
+    if (total <= 0) return;
+
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) / 2 - 10;
+    const strokeWidth = 18.0;
+
+    double startAngle = -math.pi / 2;
+    const gapAngle = 0.03;
+
+    for (int i = 0; i < categories.length; i++) {
+      final cat = categories[i];
+      final sweepAngle = ((cat.amount / total) * (2 * math.pi)) - gapAngle;
+      if (sweepAngle <= 0) continue;
+
+      final isSelected = selectedCode == cat.code;
+      final isDimmed = selectedCode != null && !isSelected;
+
+      final paint = Paint()
+        ..color = palette[i % palette.length].withValues(alpha: isDimmed ? 0.3 : 1.0)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = isSelected ? strokeWidth + 4 : strokeWidth
+        ..strokeCap = StrokeCap.butt;
+
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        startAngle,
+        sweepAngle,
+        false,
+        paint,
+      );
+      startAngle += sweepAngle + gapAngle;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CategoryDonutChartPainter oldDelegate) {
+    return oldDelegate.categories != categories || oldDelegate.selectedCode != selectedCode;
   }
 }

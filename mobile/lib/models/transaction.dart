@@ -1,3 +1,5 @@
+import '../features/expense/models/expense_category.dart';
+
 class CounterpartyInfoModel {
   final String? name;
   final String? phoneMasked;
@@ -43,6 +45,9 @@ class TransactionModel {
   final String? failureReason;
   final String? note;
   final CounterpartyInfoModel? counterpartyInfo;
+  final ExpenseCategoryModel? category;
+  final String? direction; // IN, OUT
+  final int? signedAmount;
 
   TransactionModel({
     required this.id,
@@ -57,7 +62,14 @@ class TransactionModel {
     this.failureReason,
     this.note,
     this.counterpartyInfo,
+    this.category,
+    this.direction,
+    this.signedAmount,
   });
+
+  bool get isIncome =>
+      direction?.toUpperCase() == 'IN' ||
+      (direction == null && type.toUpperCase() == 'TOPUP');
 
   factory TransactionModel.fromJson(Map<String, dynamic> json) {
     return TransactionModel(
@@ -75,6 +87,11 @@ class TransactionModel {
       counterpartyInfo: json['counterpartyInfo'] != null
           ? CounterpartyInfoModel.fromJson(json['counterpartyInfo'] as Map<String, dynamic>)
           : null,
+      category: json['category'] != null
+          ? ExpenseCategoryModel.fromJson(json['category'] as Map<String, dynamic>)
+          : null,
+      direction: json['direction'] as String?,
+      signedAmount: (json['signedAmount'] as num?)?.toInt(),
     );
   }
 }
